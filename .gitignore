@@ -1,0 +1,10 @@
+node_modules/
+main.js
+*.js.map
+.test-dist/
+data.json
+.env
+.env.local
+.DS_Store
+npm-debug.log*
+.obsidian/

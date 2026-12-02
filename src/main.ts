@@ -1,0 +1,342 @@
+import * as obsidianModule from "obsidian";
+import { Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { detectSystemLocale, setActiveLocale, t } from "./i18n";
+import { FiveYearIndex } from "./index/FiveYearIndex";
+import { getToday, parseMonthDayFromPath } from "./parser/dateUtils";
+import { DEFAULT_SETTINGS, FiveYearSettingTab } from "./settings";
+import { FiveYearSettings } from "./types";
+import { FiveYearCalendarView, VIEW_TYPE_FIVE_YEAR_FOLIO } from "./views/CalendarView";
+
+function getObsidianLanguageSafe(): string | null {
+  const maybeGetLanguage = (obsidianModule as { getLanguage?: () => string }).getLanguage;
+  if (typeof maybeGetLanguage === "function") {
+    try {
+      return maybeGetLanguage();
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export default class FiveYearCalendarPlugin extends Plugin {
+  settings: FiveYearSettings = { ...DEFAULT_SETTINGS };
+  index!: FiveYearIndex;
+  private statusBarEl: HTMLElement | null = null;
+  private rebuildTimer: number | null = null;
+  private pendingFiles = new Set<TFile>();
+  private flushFilesTimer: number | null = null;
+
+  applyLocale(): void {
+    const resolved =
+      this.settings.language === "auto"
+        ? detectSystemLocale(getObsidianLanguageSafe())
+        : this.settings.language;
+    setActiveLocale(resolved);
+  }
+
+  async onload(): Promise<void> {
+    await this.loadSettings();
+    this.applyLocale();
+
+    this.index = new FiveYearIndex(this.app, () => this.settings);
+
+    this.registerView(
+      VIEW_TYPE_FIVE_YEAR_FOLIO,
+      (leaf) => new FiveYearCalendarView(leaf, this)
+    );
+
+    this.addRibbonIcon("calendar-days", t().ribbonOpenTitle, () => {
+      void this.activateView("tab");
+    });
+
+    this.refreshStatusBar();
+
+    this.addCommand({
+      id: "open-five-year-folio",
+      name: t().cmdOpenMain,
+      callback: () => {
+        void this.activateView("tab");
+      },
+    });
+
+    this.addCommand({
+      id: "open-five-year-folio-sidebar",
+      name: t().cmdOpenSidebar,
+      callback: () => {
+        void this.activateView("sidebar");
+      },
+    });
+
+    this.addCommand({
+      id: "open-today-five-year-note",
+      name: t().cmdOpenToday,
+      callback: () => {
+        const today = getToday();
+        void this.index.openDayNote(today.month, today.day, today.year);
+      },
+    });
+
+    this.addCommand({
+      id: "cycle-five-year-folio-layout",
+      name: t().cmdCycleLayout,
+      callback: () => {
+        if (Platform.isPhone) {
+          new Notice(t().noticePhoneCompactOnly);
+          return;
+        }
+        const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO);
+        if (leaves.length === 0) {
+          void this.activateView("tab");
+          return;
+        }
+        for (const leaf of leaves) {
+          if (leaf.view instanceof FiveYearCalendarView) {
+            const next = leaf.view.cycleLayoutMode();
+            const strings = t();
+            const labelMap = {
+              auto: strings.layoutAuto,
+              compact: strings.layoutCompact,
+              large: strings.layoutLarge,
+            };
+            new Notice(strings.noticeLayoutSwitched(labelMap[next]));
+          }
+        }
+      },
+    });
+
+    this.addSettingTab(new FiveYearSettingTab(this.app, this));
+
+    this.app.workspace.onLayoutReady(async () => {
+      await this.index.rebuild();
+      this.registerVaultWatchers();
+      this.syncViewsWithActiveFile(this.app.workspace.getActiveFile());
+      await this.runStartupAction();
+    });
+  }
+
+  onunload(): void {
+    this.index?.dispose();
+    if (this.rebuildTimer !== null) {
+      window.clearTimeout(this.rebuildTimer);
+      this.rebuildTimer = null;
+    }
+    if (this.flushFilesTimer !== null) {
+      window.clearTimeout(this.flushFilesTimer);
+      this.flushFilesTimer = null;
+    }
+  }
+
+  async loadSettings(): Promise<void> {
+    const loaded = (await this.loadData()) as Partial<FiveYearSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
+    if (
+      this.settings.compactGranularity !== "month" &&
+      this.settings.compactGranularity !== "week" &&
+      this.settings.compactGranularity !== "day"
+    ) {
+      this.settings.compactGranularity = "month";
+    }
+    if (this.settings.yearFilter !== "all" && this.settings.yearFilter !== "filled") {
+      this.settings.yearFilter = "all";
+    }
+    if (
+      this.settings.language !== "auto" &&
+      this.settings.language !== "zh-CN" &&
+      this.settings.language !== "zh-TW" &&
+      this.settings.language !== "en"
+    ) {
+      this.settings.language = "auto";
+    }
+    const tThresholds = this.settings.heatmapThresholds;
+    if (
+      !Array.isArray(tThresholds) ||
+      tThresholds.length !== 3 ||
+      !tThresholds.every((n) => Number.isInteger(n) && n > 0) ||
+      !(tThresholds[0] < tThresholds[1] && tThresholds[1] < tThresholds[2])
+    ) {
+      this.settings.heatmapThresholds = [...DEFAULT_SETTINGS.heatmapThresholds];
+    }
+  }
+
+  async saveSettings(options?: {
+    rebuildIndex?: boolean;
+    refreshViews?: boolean;
+    refreshStatusBar?: boolean;
+  }): Promise<void> {
+    await this.saveData(this.settings);
+    if (options?.rebuildIndex) {
+      this.scheduleRebuild();
+    } else if (options?.refreshViews) {
+      this.syncAllOpenViews();
+    }
+    if (options?.refreshStatusBar) {
+      this.refreshStatusBar();
+    }
+  }
+
+  private refreshStatusBar(): void {
+    if (Platform.isMobile) return;
+    const strings = t();
+    if (this.settings.showStatusBarItem) {
+      if (!this.statusBarEl) {
+        this.statusBarEl = this.addStatusBarItem();
+        this.statusBarEl.addClass("fyc-status-bar-item");
+        this.statusBarEl.addEventListener("click", () => {
+          void this.activateView("tab");
+        });
+      }
+      this.statusBarEl.setText(strings.appName);
+      this.statusBarEl.setAttr("aria-label", strings.statusBarAria);
+      this.statusBarEl.show();
+    } else if (this.statusBarEl) {
+      this.statusBarEl.hide();
+    }
+  }
+
+  private scheduleRebuild(): void {
+    if (this.rebuildTimer !== null) {
+      window.clearTimeout(this.rebuildTimer);
+    }
+    this.rebuildTimer = window.setTimeout(async () => {
+      this.rebuildTimer = null;
+      await this.index.rebuild();
+      this.syncAllOpenViews();
+    }, 200);
+  }
+
+  private queueFileUpdate(file: TFile): void {
+    if (this.index.isSelfSaving(file.path)) return;
+    this.pendingFiles.add(file);
+    if (this.flushFilesTimer !== null) {
+      window.clearTimeout(this.flushFilesTimer);
+    }
+    this.flushFilesTimer = window.setTimeout(async () => {
+      this.flushFilesTimer = null;
+      const files = Array.from(this.pendingFiles);
+      this.pendingFiles.clear();
+      for (const f of files) {
+        await this.index.handleFileChange(f);
+      }
+    }, 180);
+  }
+
+  private registerVaultWatchers(): void {
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        if (file instanceof TFile) {
+          this.queueFileUpdate(file);
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.vault.on("modify", (file: TAbstractFile) => {
+        if (file instanceof TFile) {
+          this.queueFileUpdate(file);
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.vault.on("create", (file: TAbstractFile) => {
+        if (file instanceof TFile) {
+          this.queueFileUpdate(file);
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.vault.on("delete", (file: TAbstractFile) => {
+        if (file instanceof TFile) {
+          this.index.removeFilePath(file.path);
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
+        this.index.removeFilePath(oldPath);
+        if (file instanceof TFile) {
+          this.queueFileUpdate(file);
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", (leaf) => {
+        const viewFile =
+          leaf?.view && "file" in leaf.view
+            ? (leaf.view as { file?: unknown }).file
+            : null;
+        if (viewFile instanceof TFile) {
+          this.syncViewsWithActiveFile(viewFile);
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.workspace.on("file-open", (file) => {
+        if (file instanceof TFile) {
+          this.syncViewsWithActiveFile(file);
+        }
+      })
+    );
+  }
+
+  private syncViewsWithActiveFile(file: TFile | null): void {
+    if (!file || !this.settings.syncWithActiveFile) return;
+    const parsed = parseMonthDayFromPath(
+      file.path,
+      this.settings.folderPath,
+      this.settings.filePattern
+    );
+    if (!parsed) return;
+
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO)) {
+      if (leaf.view instanceof FiveYearCalendarView) {
+        leaf.view.selectMonthDay(parsed.month, parsed.day);
+      }
+    }
+  }
+
+  private syncAllOpenViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO)) {
+      if (leaf.view instanceof FiveYearCalendarView) {
+        leaf.view.syncSettingsFromPlugin();
+      }
+    }
+  }
+
+  private async runStartupAction(): Promise<void> {
+    if (this.settings.startupAction === "open-calendar") {
+      await this.activateView("tab");
+    } else if (this.settings.startupAction === "open-today-note") {
+      const today = getToday();
+      await this.index.openDayNote(today.month, today.day, today.year);
+    }
+  }
+
+  async activateView(target: "tab" | "sidebar" = "tab"): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO);
+    let leaf: WorkspaceLeaf | null = existing[0] ?? null;
+
+    if (!leaf) {
+      leaf =
+        target === "sidebar"
+          ? this.app.workspace.getRightLeaf(false)
+          : this.app.workspace.getLeaf("tab");
+
+      if (!leaf) {
+        leaf = this.app.workspace.getLeaf(true);
+      }
+
+      await leaf.setViewState({
+        type: VIEW_TYPE_FIVE_YEAR_FOLIO,
+        active: true,
+      });
+    }
+
+    this.app.workspace.revealLeaf(leaf);
+  }
+}

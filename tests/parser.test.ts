@@ -1,0 +1,291 @@
+import * as assert from "node:assert/strict";
+import { KIERKEGAARD_QUOTE_DA, getEditorPlaceholder } from "../src/constants";
+import {
+  formatMonthDay,
+  getLocalizedWeekday,
+  getLocalizedWeekdayHeaders,
+  getStrings,
+  resolveLocale,
+} from "../src/i18n";
+import {
+  buildExpectedFilePath,
+  compareCalendarDates,
+  getCharCountLevel,
+  getMonthGridDays,
+  getNextMissingDay,
+  getWeekDays,
+  isDateAfter,
+  isDateOnOrBefore,
+  isLeapYear,
+  parseHeatmapThresholds,
+  parseMonthDayFromPath,
+  stripMarkdownForPreview,
+} from "../src/parser/dateUtils";
+import {
+  generateDayTemplate,
+  normalizeFiveYearMarkdown,
+  parseSectionsFromMarkdown,
+  replaceYearSection,
+} from "../src/parser/sectionParser";
+
+function runTests(): void {
+  // 1. Path matching against five-year diary folder structure
+  const dec1 = parseMonthDayFromPath("Journal 26-30/12/12月01日.md", "Journal 26-30", "MM/MM月DD日");
+  assert.deepEqual(dec1, { month: 12, day: 1, key: "12-01" });
+
+  const feb29 = parseMonthDayFromPath("Journal 26-30/02/02月29日.md", "Journal 26-30", "MM/MM月DD日");
+  assert.deepEqual(feb29, { month: 2, day: 29, key: "02-29" });
+
+  // Non-markdown files and mismatched repeated month folder must be ignored
+  assert.equal(
+    parseMonthDayFromPath("Journal 26-30/helper.py", "Journal 26-30", "MM/MM月DD日"),
+    null
+  );
+  assert.equal(
+    parseMonthDayFromPath("Journal 26-30/11/12月01日.md", "Journal 26-30", "MM/MM月DD日"),
+    null
+  );
+  assert.equal(
+    parseMonthDayFromPath("Other Folder/12/12月01日.md", "Journal 26-30", "MM/MM月DD日"),
+    null
+  );
+
+  // Alternative pattern MM-DD
+  assert.deepEqual(parseMonthDayFromPath("Diary/05-18.md", "Diary", "MM-DD"), {
+    month: 5,
+    day: 18,
+    key: "05-18",
+  });
+
+  // Expected file path generation
+  assert.equal(
+    buildExpectedFilePath("Journal 26-30", "MM/MM月DD日", 2, 4),
+    "Journal 26-30/02/02月04日.md"
+  );
+
+  // 2. Parsing real Hobonichi markdown (CRLF & LF, weekdays, code fences, comments)
+  const sampleCRLF = [
+    "## 2026 周二",
+    "",
+    "午后下了小雨，整理了桌面并读完两章书。",
+    "",
+    "## 2027 周三",
+    "",
+    "<!-- 待写 -->",
+    "",
+    "## 2028 周五",
+    "",
+    "```markdown",
+    "## 2029 假标题",
+    "```",
+    "",
+    "## 2029 周六",
+    "",
+    "",
+    "## 2030 周日",
+    "",
+  ].join("\r\n");
+
+  const parsed = parseSectionsFromMarkdown(sampleCRLF, 2, [2026, 2027, 2028, 2029, 2030]);
+  assert.equal(parsed.size, 5);
+  assert.equal(parsed.get(2026)?.weekdayLabel, "周二");
+  assert.equal(parsed.get(2026)?.hasContent, true);
+  assert.equal(parsed.get(2026)?.content, "午后下了小雨，整理了桌面并读完两章书。");
+  assert.equal(parsed.get(2027)?.hasContent, false);
+  assert.equal(parsed.get(2028)?.hasContent, true);
+  assert.equal(parsed.get(2029)?.weekdayLabel, "周六");
+  assert.equal(parsed.get(2029)?.hasContent, false);
+
+  // 3. Preserving heading text, CRLF line endings, and sibling sections on write-back
+  const updatedCRLF = replaceYearSection(
+    sampleCRLF,
+    2027,
+    "明年今日再去散散步。\n\n第二段记录。",
+    2,
+    "周三"
+  );
+  assert.equal(updatedCRLF.includes("\r\n"), true);
+  assert.ok(
+    updatedCRLF.includes(
+      "## 2027 周三\r\n\r\n明年今日再去散散步。\r\n\r\n第二段记录。\r\n\r\n## 2028 周五"
+    )
+  );
+  const reparsedCRLF = parseSectionsFromMarkdown(updatedCRLF, 2, [2026, 2027, 2028, 2029, 2030]);
+  assert.equal(reparsedCRLF.get(2026)?.content, "午后下了小雨，整理了桌面并读完两章书。");
+  assert.equal(reparsedCRLF.get(2027)?.rawHeading, "## 2027 周三");
+  assert.equal(reparsedCRLF.get(2027)?.content, "明年今日再去散散步。\n\n第二段记录。");
+  assert.equal(reparsedCRLF.get(2029)?.rawHeading, "## 2029 周六");
+
+  // Normalization of mixed blank-line spacing (0 lines, 2-3 lines, CRLF/LF)
+  const messyCRLF = [
+    "## 2026 周三",
+    "无空行开头。",
+    "",
+    "",
+    "## 2027 周四",
+    "",
+    "",
+    "两空行开头。",
+    "",
+    "第二段。",
+    "",
+    "",
+    "",
+    "## 2028 周六",
+    "",
+    "",
+    "## 2029 周日",
+    "",
+    "## 2030 周一",
+    "",
+  ].join("\r\n");
+
+  const normalizedCRLF = normalizeFiveYearMarkdown(messyCRLF, 2);
+  assert.equal(
+    normalizedCRLF,
+    [
+      "## 2026 周三",
+      "",
+      "无空行开头。",
+      "",
+      "## 2027 周四",
+      "",
+      "两空行开头。",
+      "",
+      "第二段。",
+      "",
+      "## 2028 周六",
+      "",
+      "",
+      "## 2029 周日",
+      "",
+      "",
+      "## 2030 周一",
+      "",
+      "",
+    ].join("\r\n")
+  );
+
+  const messyLF = "## 2026 周二\n内容。\n\n\n## 2027 周三\n\n\n";
+  assert.equal(
+    normalizeFiveYearMarkdown(messyLF, 2),
+    "## 2026 周二\n\n内容。\n\n## 2027 周三\n\n"
+  );
+
+  // Clearing a section leaves heading intact and marks hasContent=false
+  const cleared = replaceYearSection(updatedCRLF, 2027, "   \n ", 2, "周三");
+  const reparsedCleared = parseSectionsFromMarkdown(cleared, 2, [2026, 2027, 2028, 2029, 2030]);
+  assert.equal(reparsedCleared.get(2027)?.hasContent, false);
+  assert.equal(reparsedCleared.get(2027)?.rawHeading, "## 2027 周三");
+
+  // Inserting missing year section in sorted order (LF)
+  const partialLF = "## 2026 周二\n\n第一年\n\n## 2028 周五\n\n第三年\n";
+  const insertedLF = replaceYearSection(partialLF, 2027, "补写第二年", 2, "周三");
+  assert.equal(insertedLF.includes("\r\n"), false);
+  const idx26 = insertedLF.indexOf("## 2026");
+  const idx27 = insertedLF.indexOf("## 2027 周三");
+  const idx28 = insertedLF.indexOf("## 2028");
+  assert.ok(idx26 < idx27 && idx27 < idx28);
+
+  // Template generation
+  const tmpl = generateDayTemplate(12, 2, [2026, 2027, 2028, 2029, 2030], 2);
+  assert.ok(tmpl.includes("## 2026 周三"));
+  assert.ok(tmpl.includes("## 2030 周一"));
+
+  // 4. Calendar grid math
+  assert.equal(isLeapYear(2028), true);
+  assert.equal(isLeapYear(2026), false);
+
+  const dec2026 = getMonthGridDays(2026, 12, 1);
+  assert.equal(dec2026.length % 7, 0);
+  assert.equal(dec2026.filter((d) => d.isCurrentMonth).length, 31);
+
+  const week = getWeekDays({ year: 2026, month: 12, day: 1 }, 1);
+  assert.equal(week.length, 7);
+  assert.deepEqual(week[0], { year: 2026, month: 11, day: 30 });
+  assert.deepEqual(week[6], { year: 2026, month: 12, day: 6 });
+
+  // 5. Heatmap word-count levels & threshold parsing
+  const thresholds: [number, number, number] = [40, 120, 260];
+  assert.equal(getCharCountLevel(0, thresholds), 0);
+  assert.equal(getCharCountLevel(1, thresholds), 1);
+  assert.equal(getCharCountLevel(40, thresholds), 1);
+  assert.equal(getCharCountLevel(41, thresholds), 2);
+  assert.equal(getCharCountLevel(120, thresholds), 2);
+  assert.equal(getCharCountLevel(121, thresholds), 3);
+  assert.equal(getCharCountLevel(260, thresholds), 3);
+  assert.equal(getCharCountLevel(261, thresholds), 4);
+
+  assert.deepEqual(parseHeatmapThresholds("40, 120, 260"), [40, 120, 260]);
+  assert.deepEqual(parseHeatmapThresholds("30，100 / 250"), [30, 100, 250]);
+  assert.equal(parseHeatmapThresholds("100, 100, 200"), null);
+  assert.equal(parseHeatmapThresholds("40, 120"), null);
+  assert.equal(parseHeatmapThresholds("0, 50, 100"), null);
+
+  // 6. Date comparisons & missing-day cycling
+  const todayRef = { year: 2026, month: 12, day: 2 };
+  assert.equal(compareCalendarDates({ year: 2026, month: 11, day: 30 }, todayRef), -1);
+  assert.equal(compareCalendarDates({ year: 2026, month: 12, day: 2 }, todayRef), 0);
+  assert.equal(compareCalendarDates({ year: 2026, month: 12, day: 3 }, todayRef), 1);
+  assert.equal(isDateOnOrBefore({ year: 2026, month: 12, day: 2 }, todayRef), true);
+  assert.equal(isDateOnOrBefore({ year: 2026, month: 12, day: 3 }, todayRef), false);
+  assert.equal(isDateAfter({ year: 2026, month: 12, day: 3 }, todayRef), true);
+  assert.equal(isDateAfter({ year: 2026, month: 12, day: 2 }, todayRef), false);
+
+  assert.equal(getNextMissingDay([], 5), null);
+  assert.equal(getNextMissingDay([2, 8, 15], null), 15);
+  assert.equal(getNextMissingDay([2, 8, 15], 15), 8);
+  assert.equal(getNextMissingDay([2, 8, 15], 8), 2);
+  assert.equal(getNextMissingDay([2, 8, 15], 2), 15);
+  assert.equal(getNextMissingDay([2, 8, 15], 10), 8);
+  assert.equal(getNextMissingDay([2, 8, 15], 1), 15);
+
+  // 7. i18n locale resolution, date formatting, and verbatim Kierkegaard placeholder
+  assert.equal(resolveLocale("zh"), "zh-CN");
+  assert.equal(resolveLocale("zh-CN"), "zh-CN");
+  assert.equal(resolveLocale("zh-TW"), "zh-TW");
+  assert.equal(resolveLocale("zh-HK"), "zh-TW");
+  assert.equal(resolveLocale("zh_Hant"), "zh-TW");
+  assert.equal(resolveLocale("en"), "en");
+  assert.equal(resolveLocale("en-US"), "en");
+  assert.equal(resolveLocale("ja"), "en");
+  assert.equal(resolveLocale(null), "en");
+  assert.equal(resolveLocale(undefined), "en");
+
+  const sCN = getStrings("zh-CN");
+  const sTW = getStrings("zh-TW");
+  const sEN = getStrings("en");
+  assert.equal(sCN.appName, "五年日记板");
+  assert.equal(sTW.appName, "五年日記板");
+  assert.equal(sEN.appName, "Five-Year Folio");
+  assert.ok(sCN.today && sTW.today && sEN.today);
+
+  assert.equal(formatMonthDay(12, 2, "zh-CN"), "12月02日");
+  assert.equal(formatMonthDay(12, 2, "zh-TW"), "12月02日");
+  assert.equal(formatMonthDay(12, 2, "en"), "Dec 2");
+
+  assert.equal(getLocalizedWeekday(2026, 12, 2, "zh-CN"), "周三");
+  assert.equal(getLocalizedWeekday(2026, 12, 2, "zh-TW"), "週三");
+  assert.equal(getLocalizedWeekday(2026, 12, 2, "en"), "Wed");
+
+  assert.deepEqual(getLocalizedWeekdayHeaders(1, "large", "zh-TW").slice(0, 2), ["週一", "週二"]);
+  assert.deepEqual(getLocalizedWeekdayHeaders(0, "compact", "en").slice(0, 2), ["Sun", "Mon"]);
+
+  for (const loc of ["zh", "zh-CN", "zh-TW", "en"] as const) {
+    assert.ok(getEditorPlaceholder(loc).startsWith(KIERKEGAARD_QUOTE_DA));
+  }
+  assert.ok(getEditorPlaceholder("en").includes("Auto-saves"));
+
+  assert.equal(
+    stripMarkdownForPreview("- [x] 去看了 [[南京路|南京路61号]] **早茶** ![[img.png]]"),
+    "去看了 南京路61号 早茶 [图片]"
+  );
+  assert.equal(
+    stripMarkdownForPreview("- [x] Walked past ![[photo.png]]", "[Image]"),
+    "Walked past [Image]"
+  );
+
+  console.log("All five-year-folio unit tests passed!");
+}
+
+runTests();

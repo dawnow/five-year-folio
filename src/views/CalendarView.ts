@@ -1,0 +1,724 @@
+import { Component, ItemView, Platform, WorkspaceLeaf, setIcon } from "obsidian";
+import { formatMonthDay, formatMonthLabel, formatYearLabel, t } from "../i18n";
+import type FiveYearCalendarPlugin from "../main";
+import {
+  clampDayToMonth,
+  getToday,
+  getWeekDays,
+  shiftDate,
+  shiftMonth,
+} from "../parser/dateUtils";
+import {
+  CalendarDate,
+  CompactGranularity,
+  EffectiveLayout,
+  LargeCellDensity,
+  LayoutMode,
+  OriginRect,
+  YearFilter,
+} from "../types";
+import { CellEditorPopover } from "./components/CellEditorPopover";
+import { renderCompactMonthGrid } from "./components/CompactMonthGrid";
+import { renderLargeMonthGrid } from "./components/LargeMonthGrid";
+import { renderRangeView } from "./components/RangeView";
+import { renderYearCardsPanel } from "./components/YearCardsPanel";
+import { getYearSlotIndex } from "./components/yearVisuals";
+
+export const VIEW_TYPE_FIVE_YEAR_FOLIO = "five-year-folio-view";
+
+const BREAKPOINT_SPLIT = 560;
+const BREAKPOINT_LARGE = 960;
+
+export class FiveYearCalendarView extends ItemView {
+  private plugin: FiveYearCalendarPlugin;
+  private unsubscribeIndex: (() => void) | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeRaf: number | null = null;
+  private renderComponent: Component | null = null;
+  private activePopover: CellEditorPopover | null = null;
+  private activeYearMenuEl: HTMLElement | null = null;
+  private closeYearMenu: (() => void) | null = null;
+
+  private containerWidth = 800;
+  private pendingResizeRender = false;
+  private scrollWorkspaceTopAfterRender = false;
+  private selectedDate: CalendarDate;
+  private viewYear: number;
+  private viewMonth: number;
+  private focusYear: number;
+  private layoutMode: LayoutMode;
+  private compactGranularity: CompactGranularity;
+  private yearFilter: YearFilter;
+  private largeDensity: LargeCellDensity;
+
+  constructor(leaf: WorkspaceLeaf, plugin: FiveYearCalendarPlugin) {
+    super(leaf);
+    this.plugin = plugin;
+
+    const today = getToday();
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    this.focusYear = configuredYears.includes(today.year)
+      ? today.year
+      : configuredYears[0] ?? today.year;
+    this.selectedDate = {
+      year: this.focusYear,
+      month: today.month,
+      day: clampDayToMonth(this.focusYear, today.month, today.day),
+    };
+    this.viewYear = this.focusYear;
+    this.viewMonth = today.month;
+
+    this.layoutMode = this.plugin.settings.layoutMode;
+    this.compactGranularity = this.plugin.settings.compactGranularity;
+    this.yearFilter = this.plugin.settings.yearFilter;
+    this.largeDensity = this.plugin.settings.largeCellDensity;
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE_FIVE_YEAR_FOLIO;
+  }
+
+  getDisplayText(): string {
+    return t().appName;
+  }
+
+  getIcon(): string {
+    return "calendar-days";
+  }
+
+  async onOpen(): Promise<void> {
+    this.contentEl.empty();
+    this.contentEl.addClass("fyc-root");
+
+    this.containerWidth = this.contentEl.clientWidth || (Platform.isPhone ? 390 : 800);
+
+    this.unsubscribeIndex = this.plugin.index.subscribe(() => {
+      this.render();
+    });
+
+    this.resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const nextWidth = Math.round(entry.contentRect.width);
+      if (nextWidth <= 0) return;
+      const prevLayout = this.getEffectiveLayoutForWidth(this.containerWidth);
+      const nextLayout = this.getEffectiveLayoutForWidth(nextWidth);
+      this.containerWidth = nextWidth;
+      if (prevLayout !== nextLayout) {
+        if (
+          document.activeElement instanceof HTMLTextAreaElement &&
+          this.contentEl.contains(document.activeElement)
+        ) {
+          this.pendingResizeRender = true;
+          return;
+        }
+        if (this.resizeRaf !== null) {
+          window.cancelAnimationFrame(this.resizeRaf);
+        }
+        this.resizeRaf = window.requestAnimationFrame(() => {
+          this.resizeRaf = null;
+          this.closePopover();
+          this.render();
+        });
+      }
+    });
+    this.resizeObserver.observe(this.contentEl);
+
+    this.render();
+  }
+
+  async onClose(): Promise<void> {
+    this.closeYearMenuIfOpen();
+    this.closePopover();
+    if (this.resizeRaf !== null) {
+      window.cancelAnimationFrame(this.resizeRaf);
+      this.resizeRaf = null;
+    }
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    if (this.unsubscribeIndex) {
+      this.unsubscribeIndex();
+      this.unsubscribeIndex = null;
+    }
+    if (this.renderComponent) {
+      this.renderComponent.unload();
+      this.renderComponent = null;
+    }
+    this.contentEl.empty();
+  }
+
+  syncSettingsFromPlugin(): void {
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    if (!configuredYears.includes(this.focusYear)) {
+      this.focusYear = configuredYears[0] ?? this.focusYear;
+    }
+    this.layoutMode = this.plugin.settings.layoutMode;
+    this.compactGranularity = this.plugin.settings.compactGranularity;
+    this.yearFilter = this.plugin.settings.yearFilter;
+    this.largeDensity = this.plugin.settings.largeCellDensity;
+    this.closePopover();
+    this.render();
+  }
+
+  cycleLayoutMode(): LayoutMode {
+    if (Platform.isPhone) {
+      return "compact";
+    }
+    const order: LayoutMode[] = ["auto", "compact", "large"];
+    const next = order[(order.indexOf(this.layoutMode) + 1) % order.length];
+    this.layoutMode = next;
+    this.closePopover();
+    this.render();
+    return next;
+  }
+
+  selectMonthDay(month: number, day: number): void {
+    const safeDay = clampDayToMonth(this.focusYear, month, day);
+    if (this.selectedDate.month === month && this.selectedDate.day === safeDay) {
+      return;
+    }
+    this.selectedDate = {
+      year: this.focusYear,
+      month,
+      day: safeDay,
+    };
+    this.viewYear = this.focusYear;
+    this.viewMonth = month;
+    this.closePopover();
+    this.render();
+  }
+
+  private getEffectiveLayoutForWidth(width: number): EffectiveLayout {
+    if (Platform.isPhone) {
+      return "compact-stacked";
+    }
+    if (this.layoutMode === "large") {
+      return "large";
+    }
+    if (this.layoutMode === "compact") {
+      return width < BREAKPOINT_SPLIT ? "compact-stacked" : "compact-split";
+    }
+    // Auto mode
+    if (width >= BREAKPOINT_LARGE) return "large";
+    if (width >= BREAKPOINT_SPLIT) return "compact-split";
+    return "compact-stacked";
+  }
+
+  private closePopover(): void {
+    if (this.activePopover) {
+      this.activePopover.destroy();
+      this.activePopover = null;
+    }
+  }
+
+  private openPopover(
+    originRect: OriginRect,
+    month: number,
+    day: number,
+    initialYear: number
+  ): void {
+    this.closePopover();
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    const pop = new CellEditorPopover(this.app, this.plugin.index, {
+      originRect,
+      enableBackdropBlur: this.plugin.settings.peekBackdropBlur,
+      month,
+      day,
+      initialYear,
+      focusYear: this.focusYear,
+      configuredYears,
+      heatmapThresholds: this.plugin.settings.heatmapThresholds,
+      onClosed: () => {
+        if (this.activePopover === pop) {
+          this.activePopover = null;
+        }
+      },
+    });
+    this.activePopover = pop;
+    pop.open();
+  }
+
+  private navigatePeriod(delta: number): void {
+    this.closePopover();
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
+    if (effective === "large" || this.compactGranularity === "month") {
+      const next = shiftMonth(this.viewYear, this.viewMonth, delta);
+      this.viewYear = next.year;
+      this.viewMonth = next.month;
+      if (configuredYears.includes(next.year)) {
+        this.focusYear = next.year;
+      }
+      this.selectedDate = {
+        year: next.year,
+        month: next.month,
+        day: clampDayToMonth(next.year, next.month, this.selectedDate.day),
+      };
+    } else if (this.compactGranularity === "week") {
+      this.selectedDate = shiftDate(this.selectedDate, delta * 7);
+      this.viewYear = this.selectedDate.year;
+      this.viewMonth = this.selectedDate.month;
+      if (configuredYears.includes(this.selectedDate.year)) {
+        this.focusYear = this.selectedDate.year;
+      }
+    } else {
+      this.selectedDate = shiftDate(this.selectedDate, delta);
+      this.viewYear = this.selectedDate.year;
+      this.viewMonth = this.selectedDate.month;
+      if (configuredYears.includes(this.selectedDate.year)) {
+        this.focusYear = this.selectedDate.year;
+      }
+    }
+    this.render();
+  }
+
+  private goToToday(): void {
+    this.closePopover();
+    const today = getToday();
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    this.focusYear = configuredYears.includes(today.year)
+      ? today.year
+      : configuredYears[0] ?? today.year;
+    this.selectedDate = {
+      year: this.focusYear,
+      month: today.month,
+      day: clampDayToMonth(this.focusYear, today.month, today.day),
+    };
+    this.viewYear = this.focusYear;
+    this.viewMonth = today.month;
+    this.render();
+  }
+
+  private closeYearMenuIfOpen(): void {
+    if (this.closeYearMenu) {
+      this.closeYearMenu();
+      this.closeYearMenu = null;
+    }
+    if (this.activeYearMenuEl) {
+      this.activeYearMenuEl.remove();
+      this.activeYearMenuEl = null;
+    }
+  }
+
+  private openYearMenu(anchorBtn: HTMLElement, configuredYears: number[]): void {
+    if (this.activeYearMenuEl) {
+      this.closeYearMenuIfOpen();
+      return;
+    }
+
+    const menu = document.body.createDiv({ cls: "fyc-year-menu" });
+    menu.setAttr("role", "listbox");
+    this.activeYearMenuEl = menu;
+
+    for (const y of configuredYears) {
+      const slot = getYearSlotIndex(y, configuredYears);
+      const isSelected = y === this.focusYear;
+      const item = menu.createEl("button", {
+        cls: `fyc-year-menu-item fyc-year-slot-${slot} ${isSelected ? "is-active" : ""}`,
+        attr: { type: "button", role: "option" },
+      });
+      item.createSpan({ cls: "fyc-year-menu-dot" });
+      item.createSpan({ cls: "fyc-year-menu-label", text: t().yearMenuItem(y) });
+      if (isSelected) {
+        const check = item.createSpan({ cls: "fyc-year-menu-check" });
+        setIcon(check, "check");
+      }
+      item.addEventListener("click", () => {
+        this.closeYearMenuIfOpen();
+        this.focusYear = y;
+        this.viewYear = y;
+        this.selectedDate = {
+          year: y,
+          month: this.selectedDate.month,
+          day: clampDayToMonth(y, this.selectedDate.month, this.selectedDate.day),
+        };
+        this.closePopover();
+        this.render();
+      });
+    }
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const menuWidth = Math.max(126, rect.width + 36);
+    menu.style.minWidth = `${menuWidth}px`;
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth - 12));
+    const top = Math.min(rect.bottom + 6, window.innerHeight - menu.offsetHeight - 12);
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(Math.max(12, top))}px`;
+
+    const onPointerDown = (evt: PointerEvent) => {
+      const target = evt.target as Node | null;
+      if (target && (menu.contains(target) || anchorBtn.contains(target))) return;
+      this.closeYearMenuIfOpen();
+    };
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === "Escape") {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        this.closeYearMenuIfOpen();
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      document.addEventListener("pointerdown", onPointerDown, true);
+      window.addEventListener("keydown", onKeyDown, true);
+    }, 0);
+
+    this.closeYearMenu = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }
+
+  private getPeriodParts(effective: EffectiveLayout): { yearText: string; subText: string } {
+    if (effective === "large" || this.compactGranularity === "month") {
+      return {
+        yearText: formatYearLabel(this.viewYear),
+        subText: formatMonthLabel(this.viewMonth),
+      };
+    }
+    if (this.compactGranularity === "week") {
+      const days = getWeekDays(this.selectedDate, this.plugin.settings.weekStartsOn);
+      const start = days[0];
+      const end = days[6];
+      return {
+        yearText: formatYearLabel(this.focusYear),
+        subText: `${formatMonthDay(start.month, start.day)}–${formatMonthDay(end.month, end.day)}`,
+      };
+    }
+    return {
+      yearText: formatYearLabel(this.selectedDate.year),
+      subText: formatMonthDay(this.selectedDate.month, this.selectedDate.day),
+    };
+  }
+
+  render(): void {
+    this.closeYearMenuIfOpen();
+    const root = this.contentEl;
+    root.empty();
+
+    if (this.renderComponent) {
+      this.renderComponent.unload();
+      this.renderComponent = null;
+    }
+    this.renderComponent = new Component();
+    this.renderComponent.load();
+
+    const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    const thresholds = this.plugin.settings.heatmapThresholds;
+    const mobileCardsFirst = effective === "compact-stacked" && Platform.isMobile;
+
+    root.dataset.layout = effective;
+
+    if (!mobileCardsFirst) {
+      this.renderToolbar(root, effective, configuredYears, false);
+    }
+
+    const workspace = root.createDiv({ cls: `fyc-workspace is-${effective}` });
+
+    if (effective === "large") {
+      renderLargeMonthGrid(workspace, {
+        index: this.plugin.index,
+        viewYear: this.viewYear,
+        viewMonth: this.viewMonth,
+        selectedDate: this.selectedDate,
+        focusYear: this.focusYear,
+        configuredYears,
+        weekStartsOn: this.plugin.settings.weekStartsOn,
+        density: this.largeDensity,
+        heatmapThresholds: thresholds,
+        onSelectDate: (date, options) => {
+          this.selectedDate = date;
+          this.viewYear = date.year;
+          this.viewMonth = date.month;
+          if (!options?.skipRender) {
+            this.render();
+          }
+        },
+        onOpenPopover: (anchorEl, month, day, initialYear) => {
+          this.openPopover(anchorEl, month, day, initialYear);
+        },
+        onOpenNote: (month, day, year) => {
+          void this.plugin.index.openDayNote(month, day, year);
+        },
+      });
+      return;
+    }
+
+    // Compact modes: either day view (single wide column) or primary + side 5-year cards
+    if (this.compactGranularity === "day") {
+      if (mobileCardsFirst) {
+        this.renderToolbar(workspace, effective, configuredYears, true);
+      }
+      renderRangeView(workspace, {
+        app: this.app,
+        index: this.plugin.index,
+        granularity: "day",
+        selectedDate: this.selectedDate,
+        focusYear: this.focusYear,
+        configuredYears,
+        weekStartsOn: this.plugin.settings.weekStartsOn,
+        yearFilter: this.yearFilter,
+        heatmapThresholds: thresholds,
+        renderComponent: this.renderComponent,
+        onSelectDate: (date) => {
+          this.selectedDate = date;
+          this.render();
+        },
+        onOpenPopover: (anchorEl, month, day, initialYear) => {
+          this.openPopover(anchorEl, month, day, initialYear);
+        },
+        onExpandAllYears: () => {
+          this.yearFilter = "all";
+          this.render();
+        },
+      });
+      return;
+    }
+
+    if (mobileCardsFirst) {
+      workspace.addClass("is-mobile-cards-first");
+    }
+
+    const sidePane = mobileCardsFirst ? workspace.createDiv({ cls: "fyc-side-pane" }) : null;
+    if (mobileCardsFirst) {
+      this.renderToolbar(workspace, effective, configuredYears, true);
+    }
+    const primaryPane = workspace.createDiv({ cls: "fyc-primary-pane" });
+    const resolvedSidePane = sidePane ?? workspace.createDiv({ cls: "fyc-side-pane" });
+
+    const renderPrimary = () => {
+      if (!this.renderComponent) return;
+      primaryPane.empty();
+      if (this.compactGranularity === "month") {
+        renderCompactMonthGrid(primaryPane, {
+          index: this.plugin.index,
+          viewYear: this.viewYear,
+          viewMonth: this.viewMonth,
+          selectedDate: this.selectedDate,
+          focusYear: this.focusYear,
+          configuredYears,
+          weekStartsOn: this.plugin.settings.weekStartsOn,
+          heatmapThresholds: thresholds,
+          onSelectDate: (date) => {
+            this.closePopover();
+            this.selectedDate = date;
+            this.viewYear = date.year;
+            this.viewMonth = date.month;
+            if (mobileCardsFirst) {
+              this.scrollWorkspaceTopAfterRender = true;
+            }
+            this.render();
+          },
+          onOpenNote: (month, day) => {
+            void this.plugin.index.openDayNote(month, day, this.focusYear);
+          },
+        });
+      } else {
+        renderRangeView(primaryPane, {
+          app: this.app,
+          index: this.plugin.index,
+          granularity: this.compactGranularity,
+          selectedDate: this.selectedDate,
+          focusYear: this.focusYear,
+          configuredYears,
+          weekStartsOn: this.plugin.settings.weekStartsOn,
+          yearFilter: this.yearFilter,
+          heatmapThresholds: thresholds,
+          renderComponent: this.renderComponent,
+          onSelectDate: (date) => {
+            this.closePopover();
+            this.selectedDate = date;
+            this.viewYear = date.year;
+            this.viewMonth = date.month;
+            if (mobileCardsFirst) {
+              this.scrollWorkspaceTopAfterRender = true;
+            }
+            this.render();
+          },
+          onOpenPopover: (anchorEl, month, day, initialYear) => {
+            this.openPopover(anchorEl, month, day, initialYear);
+          },
+          onExpandAllYears: () => {
+            this.yearFilter = "all";
+            this.render();
+          },
+        });
+      }
+    };
+
+    renderPrimary();
+
+    renderYearCardsPanel(resolvedSidePane, {
+      app: this.app,
+      index: this.plugin.index,
+      month: this.selectedDate.month,
+      day: this.selectedDate.day,
+      focusYear: this.focusYear,
+      configuredYears,
+      yearFilter: this.yearFilter,
+      heatmapThresholds: thresholds,
+      renderComponent: this.renderComponent,
+      onContentSaved: () => {
+        if (primaryPane.isConnected) {
+          renderPrimary();
+        }
+      },
+      onEditEnd: () => {
+        if (this.pendingResizeRender) {
+          this.pendingResizeRender = false;
+          this.render();
+        }
+      },
+      onExpandAllYears: () => {
+        this.yearFilter = "all";
+        this.render();
+      },
+    });
+
+    if (this.scrollWorkspaceTopAfterRender) {
+      this.scrollWorkspaceTopAfterRender = false;
+      window.requestAnimationFrame(() => {
+        if (workspace.isConnected) {
+          workspace.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
+  }
+
+  private renderToolbar(
+    root: HTMLElement,
+    effective: EffectiveLayout,
+    configuredYears: number[],
+    inlineMobile: boolean
+  ): void {
+    const strings = t();
+    const toolbar = root.createDiv({
+      cls: `fyc-toolbar ${inlineMobile ? "is-inline-mobile" : ""}`,
+    });
+
+    // Left: navigation + merged inline year quick-picker
+    const navGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-nav-group" });
+
+    const prevBtn = navGroup.createEl("button", {
+      cls: "fyc-icon-btn",
+      attr: { type: "button", title: strings.prevPeriod },
+    });
+    setIcon(prevBtn, "chevron-left");
+    prevBtn.addEventListener("click", () => this.navigatePeriod(-1));
+
+    const periodWrap = navGroup.createDiv({ cls: "fyc-period-trigger-wrap" });
+    const { yearText, subText } = this.getPeriodParts(effective);
+
+    const yearBtn = periodWrap.createEl("button", {
+      cls: "fyc-inline-year-btn",
+      attr: { type: "button", title: strings.yearMenuTriggerTitle, "aria-haspopup": "listbox" },
+    });
+    yearBtn.createSpan({ text: yearText });
+    const caret = yearBtn.createSpan({ cls: "fyc-inline-year-caret" });
+    setIcon(caret, "chevron-down");
+    yearBtn.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      this.openYearMenu(yearBtn, configuredYears);
+    });
+
+    periodWrap.createSpan({ cls: "fyc-period-sub", text: subText });
+
+    const nextBtn = navGroup.createEl("button", {
+      cls: "fyc-icon-btn",
+      attr: { type: "button", title: strings.nextPeriod },
+    });
+    setIcon(nextBtn, "chevron-right");
+    nextBtn.addEventListener("click", () => this.navigatePeriod(1));
+
+    const todayBtn = navGroup.createEl("button", {
+      cls: "fyc-btn fyc-btn-subtle",
+      text: strings.today,
+      attr: { type: "button" },
+    });
+    todayBtn.addEventListener("click", () => this.goToToday());
+
+    // Right: granularity / filter / density / layout switcher
+    const controlsGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-controls-group" });
+
+    if (effective !== "large") {
+      const granSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const granOptions: Array<{ id: CompactGranularity; label: string }> = [
+        { id: "month", label: strings.granMonth },
+        { id: "week", label: strings.granWeek },
+        { id: "day", label: strings.granDay },
+      ];
+      for (const item of granOptions) {
+        const btn = granSeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.compactGranularity === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button" },
+        });
+        btn.addEventListener("click", () => {
+          this.compactGranularity = item.id;
+          this.closePopover();
+          this.render();
+        });
+      }
+
+      const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const filterOptions: Array<{ id: YearFilter; label: string }> = [
+        { id: "all", label: strings.filterAll },
+        { id: "filled", label: strings.filterFilled },
+      ];
+      for (const item of filterOptions) {
+        const btn = filterSeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button" },
+        });
+        btn.addEventListener("click", () => {
+          this.yearFilter = item.id;
+          this.render();
+        });
+      }
+    } else {
+      const densitySeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const densityOptions: Array<{ id: LargeCellDensity; label: string }> = [
+        { id: "focused", label: strings.densityFocused },
+        { id: "all", label: strings.densityAll },
+      ];
+      for (const item of densityOptions) {
+        const btn = densitySeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.largeDensity === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button" },
+        });
+        btn.addEventListener("click", () => {
+          this.largeDensity = item.id;
+          this.closePopover();
+          this.render();
+        });
+      }
+    }
+
+    if (!Platform.isPhone) {
+      const layoutSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const layoutOptions: Array<{ id: LayoutMode; label: string; title: string }> = [
+        { id: "auto", label: strings.layoutAuto, title: strings.layoutAutoTitle },
+        { id: "compact", label: strings.layoutCompact, title: strings.layoutCompactTitle },
+        { id: "large", label: strings.layoutLarge, title: strings.layoutLargeTitle },
+      ];
+      for (const item of layoutOptions) {
+        const btn = layoutSeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.layoutMode === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button", title: item.title },
+        });
+        btn.addEventListener("click", () => {
+          this.layoutMode = item.id;
+          this.closePopover();
+          this.render();
+        });
+      }
+    }
+  }
+}
