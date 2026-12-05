@@ -152,10 +152,11 @@ export function renderCompactMonthGrid(
     }
   }
 
-  const heatLegend = footer.createDiv({
-    cls: `fyc-heat-legend fyc-year-slot-${focusSlot}`,
+  const legendWrap = footer.createDiv({
+    cls: "fyc-year-legend-wrap",
     attr: {
-      title: strings.heatLegendTitle(
+      tabindex: "0",
+      "aria-label": strings.heatLegendTitle(
         focusYear,
         heatmapThresholds[0],
         heatmapThresholds[1],
@@ -163,13 +164,8 @@ export function renderCompactMonthGrid(
       ),
     },
   });
-  heatLegend.createSpan({ text: strings.heatLess });
-  for (const lvl of [1, 2, 3, 4] as const) {
-    heatLegend.createSpan({ cls: `fyc-heat-swatch fyc-heat-${lvl}` });
-  }
-  heatLegend.createSpan({ text: strings.heatMore });
 
-  const legend = footer.createDiv({ cls: "fyc-year-legend" });
+  const legend = legendWrap.createDiv({ cls: "fyc-year-legend" });
   for (const year of configuredYears) {
     const slot = getYearSlotIndex(year, configuredYears);
     const item = legend.createSpan({
@@ -178,6 +174,65 @@ export function renderCompactMonthGrid(
     item.createSpan({ cls: "fyc-legend-dot" });
     item.createSpan({ text: String(year).slice(-2) });
   }
+
+  const heatTooltip = legendWrap.createDiv({
+    cls: `fyc-heat-tooltip fyc-year-slot-${focusSlot}`,
+    attr: { role: "tooltip" },
+  });
+  heatTooltip.createDiv({
+    cls: "fyc-heat-tooltip-title",
+    text: strings.heatTooltipTitle(focusYear),
+  });
+  const heatLegend = heatTooltip.createDiv({ cls: "fyc-heat-legend" });
+  heatLegend.createSpan({ text: strings.heatLess });
+  for (const lvl of [1, 2, 3, 4] as const) {
+    heatLegend.createSpan({ cls: `fyc-heat-swatch fyc-heat-${lvl}` });
+  }
+  heatLegend.createSpan({ text: strings.heatMore });
+  heatTooltip.createDiv({
+    cls: "fyc-heat-tooltip-range",
+    text: strings.heatTooltipRange(
+      heatmapThresholds[0],
+      heatmapThresholds[1],
+      heatmapThresholds[2]
+    ),
+  });
+
+  const positionTooltip = () => {
+    const wrapRect = legendWrap.getBoundingClientRect();
+    const tipRect = heatTooltip.getBoundingClientRect();
+    const footerRect = footer.getBoundingClientRect();
+    const tipW = tipRect.width || 180;
+    const minLeft = Math.max(8, footerRect.left);
+    const maxRight = Math.min(window.innerWidth - 8, footerRect.right);
+
+    let desiredLeft = wrapRect.right - tipW;
+    if (desiredLeft < minLeft) {
+      desiredLeft = wrapRect.left;
+    }
+    if (desiredLeft + tipW > maxRight) {
+      desiredLeft = maxRight - tipW;
+    }
+    if (desiredLeft < minLeft) {
+      desiredLeft = minLeft;
+    }
+
+    heatTooltip.style.left = `${Math.round(desiredLeft - wrapRect.left)}px`;
+    heatTooltip.style.right = "auto";
+  };
+
+  legendWrap.addEventListener("mouseenter", positionTooltip);
+  legendWrap.addEventListener("focusin", positionTooltip);
+  legendWrap.addEventListener("click", () => {
+    positionTooltip();
+    legendWrap.toggleClass("is-tooltip-open", !legendWrap.hasClass("is-tooltip-open"));
+  });
+  legendWrap.addEventListener("focusout", () => {
+    legendWrap.removeClass("is-tooltip-open");
+  });
+  legendWrap.addEventListener("mouseleave", () => {
+    legendWrap.removeClass("is-tooltip-open");
+  });
 
   if (viewMonth === 2 && !isLeapYear(viewYear)) {
     const leapEntry = index.getEntryByKey(formatMonthDayKey(2, 29));

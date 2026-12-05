@@ -1,16 +1,14 @@
 import { Component, ItemView, Platform, WorkspaceLeaf, setIcon } from "obsidian";
-import { formatMonthDay, formatMonthLabel, formatYearLabel, t } from "../i18n";
+import { formatMonthLabel, formatYearLabel, t } from "../i18n";
 import type FiveYearCalendarPlugin from "../main";
 import {
   clampDayToMonth,
   getToday,
-  getWeekDays,
   shiftDate,
   shiftMonth,
 } from "../parser/dateUtils";
 import {
   CalendarDate,
-  CompactGranularity,
   EffectiveLayout,
   LargeCellDensity,
   LayoutMode,
@@ -19,10 +17,10 @@ import {
 } from "../types";
 import { CellEditorPopover } from "./components/CellEditorPopover";
 import { renderCompactMonthGrid } from "./components/CompactMonthGrid";
+import { InitDaysModal } from "./components/InitDaysModal";
 import { renderLargeMonthGrid } from "./components/LargeMonthGrid";
-import { renderRangeView } from "./components/RangeView";
 import { renderYearCardsPanel } from "./components/YearCardsPanel";
-import { getYearSlotIndex } from "./components/yearVisuals";
+import { bindDoubleTap, getYearSlotIndex } from "./components/yearVisuals";
 
 export const VIEW_TYPE_FIVE_YEAR_FOLIO = "five-year-folio-view";
 
@@ -42,12 +40,12 @@ export class FiveYearCalendarView extends ItemView {
   private containerWidth = 800;
   private pendingResizeRender = false;
   private scrollWorkspaceTopAfterRender = false;
+  private onboardingDismissed = false;
   private selectedDate: CalendarDate;
   private viewYear: number;
   private viewMonth: number;
   private focusYear: number;
   private layoutMode: LayoutMode;
-  private compactGranularity: CompactGranularity;
   private yearFilter: YearFilter;
   private largeDensity: LargeCellDensity;
 
@@ -69,7 +67,6 @@ export class FiveYearCalendarView extends ItemView {
     this.viewMonth = today.month;
 
     this.layoutMode = this.plugin.settings.layoutMode;
-    this.compactGranularity = this.plugin.settings.compactGranularity;
     this.yearFilter = this.plugin.settings.yearFilter;
     this.largeDensity = this.plugin.settings.largeCellDensity;
   }
@@ -105,10 +102,14 @@ export class FiveYearCalendarView extends ItemView {
       const nextLayout = this.getEffectiveLayoutForWidth(nextWidth);
       this.containerWidth = nextWidth;
       if (prevLayout !== nextLayout) {
-        if (
-          document.activeElement instanceof HTMLTextAreaElement &&
-          this.contentEl.contains(document.activeElement)
-        ) {
+        const active = document.activeElement as HTMLElement | null;
+        const isEditingInside =
+          active !== null &&
+          this.contentEl.contains(active) &&
+          (active instanceof HTMLTextAreaElement ||
+            active.isContentEditable ||
+            Boolean(active.closest(".cm-editor, .fyc-embedded-editor")));
+        if (isEditingInside) {
           this.pendingResizeRender = true;
           return;
         }
@@ -123,6 +124,7 @@ export class FiveYearCalendarView extends ItemView {
       }
     });
     this.resizeObserver.observe(this.contentEl);
+    this.registerDomEvent(window, "keydown", (evt) => this.handleKeyDown(evt));
 
     this.render();
   }
@@ -155,7 +157,6 @@ export class FiveYearCalendarView extends ItemView {
       this.focusYear = configuredYears[0] ?? this.focusYear;
     }
     this.layoutMode = this.plugin.settings.layoutMode;
-    this.compactGranularity = this.plugin.settings.compactGranularity;
     this.yearFilter = this.plugin.settings.yearFilter;
     this.largeDensity = this.plugin.settings.largeCellDensity;
     this.closePopover();
@@ -243,34 +244,17 @@ export class FiveYearCalendarView extends ItemView {
   private navigatePeriod(delta: number): void {
     this.closePopover();
     const configuredYears = this.plugin.index.getConfiguredYears();
-    const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
-    if (effective === "large" || this.compactGranularity === "month") {
-      const next = shiftMonth(this.viewYear, this.viewMonth, delta);
-      this.viewYear = next.year;
-      this.viewMonth = next.month;
-      if (configuredYears.includes(next.year)) {
-        this.focusYear = next.year;
-      }
-      this.selectedDate = {
-        year: next.year,
-        month: next.month,
-        day: clampDayToMonth(next.year, next.month, this.selectedDate.day),
-      };
-    } else if (this.compactGranularity === "week") {
-      this.selectedDate = shiftDate(this.selectedDate, delta * 7);
-      this.viewYear = this.selectedDate.year;
-      this.viewMonth = this.selectedDate.month;
-      if (configuredYears.includes(this.selectedDate.year)) {
-        this.focusYear = this.selectedDate.year;
-      }
-    } else {
-      this.selectedDate = shiftDate(this.selectedDate, delta);
-      this.viewYear = this.selectedDate.year;
-      this.viewMonth = this.selectedDate.month;
-      if (configuredYears.includes(this.selectedDate.year)) {
-        this.focusYear = this.selectedDate.year;
-      }
+    const next = shiftMonth(this.viewYear, this.viewMonth, delta);
+    this.viewYear = next.year;
+    this.viewMonth = next.month;
+    if (configuredYears.includes(next.year)) {
+      this.focusYear = next.year;
     }
+    this.selectedDate = {
+      year: next.year,
+      month: next.month,
+      day: clampDayToMonth(next.year, next.month, this.selectedDate.day),
+    };
     this.render();
   }
 
@@ -289,6 +273,115 @@ export class FiveYearCalendarView extends ItemView {
     this.viewYear = this.focusYear;
     this.viewMonth = today.month;
     this.render();
+  }
+
+  private shiftSelectedDate(deltaDays: number): void {
+    this.closePopover();
+    const next = shiftDate(this.selectedDate, deltaDays);
+    this.selectedDate = next;
+    this.viewYear = next.year;
+    this.viewMonth = next.month;
+    if (this.plugin.index.getConfiguredYears().includes(next.year)) {
+      this.focusYear = next.year;
+    }
+    this.render();
+    const selectedCell = this.contentEl.querySelector(
+      ".fyc-large-cell.is-selected, .fyc-compact-cell.is-selected"
+    ) as HTMLElement | null;
+    selectedCell?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  private openSelectedForEdit(): void {
+    const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
+    if (effective === "large") {
+      const selectedCell = this.contentEl.querySelector(
+        ".fyc-large-cell.is-selected"
+      ) as HTMLElement | null;
+      const rect = selectedCell?.getBoundingClientRect();
+      const originRect: OriginRect = rect
+        ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        : { left: 0, top: 0, width: 0, height: 0 };
+      this.openPopover(originRect, this.selectedDate.month, this.selectedDate.day, this.focusYear);
+      return;
+    }
+
+    const focusCard = (this.contentEl.querySelector(".fyc-year-card.is-focus-year") ??
+      this.contentEl.querySelector(".fyc-year-card")) as HTMLElement | null;
+    const bodyEl = focusCard?.querySelector(".fyc-year-card-body") as HTMLElement | null;
+    if (bodyEl) {
+      focusCard?.scrollIntoView({ block: "nearest" });
+      bodyEl.click();
+    }
+  }
+
+  private handleKeyDown(evt: KeyboardEvent): void {
+    if (this.app.workspace.getActiveViewOfType(FiveYearCalendarView) !== this) return;
+    if (evt.isComposing || evt.metaKey || evt.ctrlKey || evt.altKey) return;
+    if (this.activePopover || this.activeYearMenuEl) return;
+
+    const activeEl = document.activeElement as HTMLElement | null;
+    const targetEl = evt.target as HTMLElement | null;
+    const isEditable = (el: HTMLElement | null): boolean =>
+      Boolean(
+        el &&
+          (el.tagName === "INPUT" ||
+            el.tagName === "TEXTAREA" ||
+            el.tagName === "SELECT" ||
+            el.isContentEditable ||
+            el.closest(".cm-editor, .fyc-embedded-editor"))
+      );
+    if (isEditable(activeEl) || isEditable(targetEl)) return;
+
+    const overlays = document.body.querySelectorAll(
+      ".modal-container, .prompt, .suggestion-container, .menu"
+    );
+    for (let i = 0; i < overlays.length; i++) {
+      const el = overlays[i];
+      if (
+        el instanceof HTMLElement &&
+        el.getClientRects().length > 0 &&
+        window.getComputedStyle(el).display !== "none"
+      ) {
+        return;
+      }
+    }
+
+    switch (evt.key) {
+      case "ArrowLeft":
+        evt.preventDefault();
+        this.shiftSelectedDate(-1);
+        break;
+      case "ArrowRight":
+        evt.preventDefault();
+        this.shiftSelectedDate(1);
+        break;
+      case "ArrowUp":
+        evt.preventDefault();
+        this.shiftSelectedDate(-7);
+        break;
+      case "ArrowDown":
+        evt.preventDefault();
+        this.shiftSelectedDate(7);
+        break;
+      case "t":
+      case "T":
+        evt.preventDefault();
+        this.goToToday();
+        break;
+      case "Enter": {
+        if (
+          activeEl &&
+          (activeEl.tagName === "BUTTON" || activeEl.tagName === "A") &&
+          !activeEl.hasClass("fyc-compact-cell") &&
+          !activeEl.hasClass("fyc-large-cell")
+        ) {
+          return;
+        }
+        evt.preventDefault();
+        this.openSelectedForEdit();
+        break;
+      }
+    }
   }
 
   private closeYearMenuIfOpen(): void {
@@ -372,25 +465,10 @@ export class FiveYearCalendarView extends ItemView {
     };
   }
 
-  private getPeriodParts(effective: EffectiveLayout): { yearText: string; subText: string } {
-    if (effective === "large" || this.compactGranularity === "month") {
-      return {
-        yearText: formatYearLabel(this.viewYear),
-        subText: formatMonthLabel(this.viewMonth),
-      };
-    }
-    if (this.compactGranularity === "week") {
-      const days = getWeekDays(this.selectedDate, this.plugin.settings.weekStartsOn);
-      const start = days[0];
-      const end = days[6];
-      return {
-        yearText: formatYearLabel(this.focusYear),
-        subText: `${formatMonthDay(start.month, start.day)}–${formatMonthDay(end.month, end.day)}`,
-      };
-    }
+  private getPeriodParts(): { yearText: string; subText: string } {
     return {
-      yearText: formatYearLabel(this.selectedDate.year),
-      subText: formatMonthDay(this.selectedDate.month, this.selectedDate.day),
+      yearText: formatYearLabel(this.viewYear),
+      subText: formatMonthLabel(this.viewMonth),
     };
   }
 
@@ -415,10 +493,18 @@ export class FiveYearCalendarView extends ItemView {
 
     if (!mobileCardsFirst) {
       this.renderToolbar(root, effective, configuredYears, false);
+      this.renderOnboardingBanner(root);
     }
 
-    const workspace = root.createDiv({ cls: `fyc-workspace is-${effective}` });
+    const workspace = root.createDiv({
+      cls: `fyc-workspace is-${effective}`,
+    });
 
+    if (mobileCardsFirst) {
+      this.renderOnboardingBanner(workspace);
+    }
+
+    // 1. Large Month Grid (desktop & iPad)
     if (effective === "large") {
       renderLargeMonthGrid(workspace, {
         index: this.plugin.index,
@@ -448,37 +534,7 @@ export class FiveYearCalendarView extends ItemView {
       return;
     }
 
-    // Compact modes: either day view (single wide column) or primary + side 5-year cards
-    if (this.compactGranularity === "day") {
-      if (mobileCardsFirst) {
-        this.renderToolbar(workspace, effective, configuredYears, true);
-      }
-      renderRangeView(workspace, {
-        app: this.app,
-        index: this.plugin.index,
-        granularity: "day",
-        selectedDate: this.selectedDate,
-        focusYear: this.focusYear,
-        configuredYears,
-        weekStartsOn: this.plugin.settings.weekStartsOn,
-        yearFilter: this.yearFilter,
-        heatmapThresholds: thresholds,
-        renderComponent: this.renderComponent,
-        onSelectDate: (date) => {
-          this.selectedDate = date;
-          this.render();
-        },
-        onOpenPopover: (anchorEl, month, day, initialYear) => {
-          this.openPopover(anchorEl, month, day, initialYear);
-        },
-        onExpandAllYears: () => {
-          this.yearFilter = "all";
-          this.render();
-        },
-      });
-      return;
-    }
-
+    // 2. Compact split / stacked modes (Month Grid + 5-Year Cards)
     if (mobileCardsFirst) {
       workspace.addClass("is-mobile-cards-first");
     }
@@ -493,61 +549,29 @@ export class FiveYearCalendarView extends ItemView {
     const renderPrimary = () => {
       if (!this.renderComponent) return;
       primaryPane.empty();
-      if (this.compactGranularity === "month") {
-        renderCompactMonthGrid(primaryPane, {
-          index: this.plugin.index,
-          viewYear: this.viewYear,
-          viewMonth: this.viewMonth,
-          selectedDate: this.selectedDate,
-          focusYear: this.focusYear,
-          configuredYears,
-          weekStartsOn: this.plugin.settings.weekStartsOn,
-          heatmapThresholds: thresholds,
-          onSelectDate: (date) => {
-            this.closePopover();
-            this.selectedDate = date;
-            this.viewYear = date.year;
-            this.viewMonth = date.month;
-            if (mobileCardsFirst) {
-              this.scrollWorkspaceTopAfterRender = true;
-            }
-            this.render();
-          },
-          onOpenNote: (month, day) => {
-            void this.plugin.index.openDayNote(month, day, this.focusYear);
-          },
-        });
-      } else {
-        renderRangeView(primaryPane, {
-          app: this.app,
-          index: this.plugin.index,
-          granularity: this.compactGranularity,
-          selectedDate: this.selectedDate,
-          focusYear: this.focusYear,
-          configuredYears,
-          weekStartsOn: this.plugin.settings.weekStartsOn,
-          yearFilter: this.yearFilter,
-          heatmapThresholds: thresholds,
-          renderComponent: this.renderComponent,
-          onSelectDate: (date) => {
-            this.closePopover();
-            this.selectedDate = date;
-            this.viewYear = date.year;
-            this.viewMonth = date.month;
-            if (mobileCardsFirst) {
-              this.scrollWorkspaceTopAfterRender = true;
-            }
-            this.render();
-          },
-          onOpenPopover: (anchorEl, month, day, initialYear) => {
-            this.openPopover(anchorEl, month, day, initialYear);
-          },
-          onExpandAllYears: () => {
-            this.yearFilter = "all";
-            this.render();
-          },
-        });
-      }
+      renderCompactMonthGrid(primaryPane, {
+        index: this.plugin.index,
+        viewYear: this.viewYear,
+        viewMonth: this.viewMonth,
+        selectedDate: this.selectedDate,
+        focusYear: this.focusYear,
+        configuredYears,
+        weekStartsOn: this.plugin.settings.weekStartsOn,
+        heatmapThresholds: thresholds,
+        onSelectDate: (date) => {
+          this.closePopover();
+          this.selectedDate = date;
+          this.viewYear = date.year;
+          this.viewMonth = date.month;
+          if (mobileCardsFirst) {
+            this.scrollWorkspaceTopAfterRender = true;
+          }
+          this.render();
+        },
+        onOpenNote: (month, day) => {
+          void this.plugin.index.openDayNote(month, day, this.focusYear);
+        },
+      });
     };
 
     renderPrimary();
@@ -577,6 +601,7 @@ export class FiveYearCalendarView extends ItemView {
         this.yearFilter = "all";
         this.render();
       },
+      onGoToToday: () => this.goToToday(),
     });
 
     if (this.scrollWorkspaceTopAfterRender) {
@@ -587,6 +612,56 @@ export class FiveYearCalendarView extends ItemView {
         }
       });
     }
+  }
+
+  private renderOnboardingBanner(container: HTMLElement): void {
+    if (
+      !this.plugin.index.hasInitialBuildCompleted() ||
+      this.plugin.index.getEntryCount() > 0 ||
+      this.onboardingDismissed
+    ) {
+      return;
+    }
+
+    const strings = t();
+    const folderLabel = this.plugin.settings.folderPath.trim() || strings.vaultRootLabel;
+
+    const banner = container.createDiv({ cls: "fyc-onboarding-banner" });
+    const content = banner.createDiv({ cls: "fyc-onboarding-content" });
+    content.createDiv({ cls: "fyc-onboarding-title", text: strings.onboardingTitle });
+    content.createDiv({
+      cls: "fyc-onboarding-desc",
+      text: strings.onboardingDesc(folderLabel),
+    });
+
+    const actions = content.createDiv({ cls: "fyc-onboarding-actions" });
+    const initBtn = actions.createEl("button", {
+      cls: "mod-cta",
+      text: strings.onboardingInitBtn,
+      attr: { type: "button" },
+    });
+    initBtn.addEventListener("click", () => {
+      new InitDaysModal(this.app, this.plugin).open();
+    });
+
+    const settingsBtn = actions.createEl("button", {
+      cls: "fyc-btn fyc-btn-subtle",
+      text: strings.onboardingSettingsBtn,
+      attr: { type: "button" },
+    });
+    settingsBtn.addEventListener("click", () => {
+      this.plugin.openSettingsTab();
+    });
+
+    const dismissBtn = banner.createEl("button", {
+      cls: "fyc-icon-btn fyc-onboarding-dismiss",
+      attr: { type: "button", title: strings.onboardingDismissTitle },
+    });
+    setIcon(dismissBtn, "x");
+    dismissBtn.addEventListener("click", () => {
+      this.onboardingDismissed = true;
+      this.render();
+    });
   }
 
   private renderToolbar(
@@ -600,20 +675,11 @@ export class FiveYearCalendarView extends ItemView {
       cls: `fyc-toolbar ${inlineMobile ? "is-inline-mobile" : ""}`,
     });
 
-    // Left: navigation + merged inline year quick-picker
+    // Left: standalone year selector + period (month/week/day) stepper + today
     const navGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-nav-group" });
+    const { yearText, subText } = this.getPeriodParts();
 
-    const prevBtn = navGroup.createEl("button", {
-      cls: "fyc-icon-btn",
-      attr: { type: "button", title: strings.prevPeriod },
-    });
-    setIcon(prevBtn, "chevron-left");
-    prevBtn.addEventListener("click", () => this.navigatePeriod(-1));
-
-    const periodWrap = navGroup.createDiv({ cls: "fyc-period-trigger-wrap" });
-    const { yearText, subText } = this.getPeriodParts(effective);
-
-    const yearBtn = periodWrap.createEl("button", {
+    const yearBtn = navGroup.createEl("button", {
       cls: "fyc-inline-year-btn",
       attr: { type: "button", title: strings.yearMenuTriggerTitle, "aria-haspopup": "listbox" },
     });
@@ -625,9 +691,23 @@ export class FiveYearCalendarView extends ItemView {
       this.openYearMenu(yearBtn, configuredYears);
     });
 
-    periodWrap.createSpan({ cls: "fyc-period-sub", text: subText });
+    const periodStepper = navGroup.createDiv({ cls: "fyc-period-stepper" });
 
-    const nextBtn = navGroup.createEl("button", {
+    const prevBtn = periodStepper.createEl("button", {
+      cls: "fyc-icon-btn",
+      attr: { type: "button", title: strings.prevPeriod },
+    });
+    setIcon(prevBtn, "chevron-left");
+    prevBtn.addEventListener("click", () => this.navigatePeriod(-1));
+
+    const periodSubEl = periodStepper.createSpan({
+      cls: "fyc-period-sub is-interactive",
+      text: subText,
+      attr: { title: strings.doubleClickTodayTitle },
+    });
+    bindDoubleTap(periodSubEl, () => this.goToToday());
+
+    const nextBtn = periodStepper.createEl("button", {
       cls: "fyc-icon-btn",
       attr: { type: "button", title: strings.nextPeriod },
     });
@@ -641,46 +721,10 @@ export class FiveYearCalendarView extends ItemView {
     });
     todayBtn.addEventListener("click", () => this.goToToday());
 
-    // Right: granularity / filter / density / layout switcher
+    // Right: density or filter / layout switcher / settings shortcut
     const controlsGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-controls-group" });
 
-    if (effective !== "large") {
-      const granSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-      const granOptions: Array<{ id: CompactGranularity; label: string }> = [
-        { id: "month", label: strings.granMonth },
-        { id: "week", label: strings.granWeek },
-        { id: "day", label: strings.granDay },
-      ];
-      for (const item of granOptions) {
-        const btn = granSeg.createEl("button", {
-          cls: `fyc-seg-btn ${this.compactGranularity === item.id ? "is-active" : ""}`,
-          text: item.label,
-          attr: { type: "button" },
-        });
-        btn.addEventListener("click", () => {
-          this.compactGranularity = item.id;
-          this.closePopover();
-          this.render();
-        });
-      }
-
-      const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-      const filterOptions: Array<{ id: YearFilter; label: string }> = [
-        { id: "all", label: strings.filterAll },
-        { id: "filled", label: strings.filterFilled },
-      ];
-      for (const item of filterOptions) {
-        const btn = filterSeg.createEl("button", {
-          cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
-          text: item.label,
-          attr: { type: "button" },
-        });
-        btn.addEventListener("click", () => {
-          this.yearFilter = item.id;
-          this.render();
-        });
-      }
-    } else {
+    if (effective === "large") {
       const densitySeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
       const densityOptions: Array<{ id: LargeCellDensity; label: string }> = [
         { id: "focused", label: strings.densityFocused },
@@ -695,6 +739,23 @@ export class FiveYearCalendarView extends ItemView {
         btn.addEventListener("click", () => {
           this.largeDensity = item.id;
           this.closePopover();
+          this.render();
+        });
+      }
+    } else {
+      const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const filterOptions: Array<{ id: YearFilter; label: string }> = [
+        { id: "all", label: strings.filterAll },
+        { id: "filled", label: strings.filterFilled },
+      ];
+      for (const item of filterOptions) {
+        const btn = filterSeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button" },
+        });
+        btn.addEventListener("click", () => {
+          this.yearFilter = item.id;
           this.render();
         });
       }
@@ -720,5 +781,14 @@ export class FiveYearCalendarView extends ItemView {
         });
       }
     }
+
+    const settingsBtn = controlsGroup.createEl("button", {
+      cls: "fyc-icon-btn fyc-settings-btn",
+      attr: { type: "button", title: strings.openSettingsTitle },
+    });
+    setIcon(settingsBtn, "settings");
+    settingsBtn.addEventListener("click", () => {
+      this.plugin.openSettingsTab();
+    });
   }
 }

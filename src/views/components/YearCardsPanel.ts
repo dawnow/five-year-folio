@@ -1,10 +1,16 @@
-import { App, Component, MarkdownRenderer, Notice, Platform, setIcon } from "obsidian";
+import { App, Component, MarkdownRenderer, Notice, Platform, TFile, setIcon } from "obsidian";
 import { getEditorPlaceholder } from "../../constants";
 import { formatMonthDay, getActiveLocale, getLocalizedWeekday, t } from "../../i18n";
 import { FiveYearIndex, getVisibleYearsForEntry } from "../../index/FiveYearIndex";
 import { computeContentMetrics } from "../../parser/sectionParser";
 import { YearFilter } from "../../types";
-import { getSectionHeatLevel, getYearRelationBadge, getYearSlotIndex } from "./yearVisuals";
+import { EmbeddedSectionEditor } from "./EmbeddedMarkdownEditor";
+import {
+  bindDoubleTap,
+  getSectionHeatLevel,
+  getYearRelationBadge,
+  getYearSlotIndex,
+} from "./yearVisuals";
 
 export interface YearCardsPanelOptions {
   app: App;
@@ -20,6 +26,7 @@ export interface YearCardsPanelOptions {
   onContentSaved?: () => void;
   onEditEnd?: () => void;
   onExpandAllYears?: () => void;
+  onGoToToday?: () => void;
 }
 
 export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPanelOptions): void {
@@ -46,22 +53,26 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
   // Sticky Header
   const header = panel.createDiv({ cls: "fyc-cards-header" });
   const headerLeft = header.createDiv({ cls: "fyc-cards-title-wrap" });
-  headerLeft.createSpan({
-    cls: "fyc-cards-date",
+  const dateEl = headerLeft.createSpan({
+    cls: opts.onGoToToday ? "fyc-cards-date is-interactive" : "fyc-cards-date",
     text: formatMonthDay(month, day),
+    attr: opts.onGoToToday ? { title: strings.doubleClickTodayTitle } : undefined,
   });
+  if (opts.onGoToToday) {
+    bindDoubleTap(dateEl, () => opts.onGoToToday?.());
+  }
 
   const progressEl = headerLeft.createSpan({ cls: "fyc-cards-progress" });
 
   const openNoteBtn = header.createEl("button", {
-    cls: "fyc-btn fyc-btn-subtle",
-    attr: { type: "button", title: strings.openDayNoteTitle },
+    cls: "fyc-icon-btn",
+    attr: {
+      type: "button",
+      title: strings.openDayNoteTitle,
+      "aria-label": strings.openDayNoteTitle,
+    },
   });
-  const btnIcon = openNoteBtn.createSpan({ cls: "fyc-btn-icon" });
-  setIcon(btnIcon, "file-text");
-  const openBtnLabel = openNoteBtn.createSpan({
-    text: initialEntry ? strings.openNote : strings.createNote,
-  });
+  setIcon(openNoteBtn, "external-link");
   openNoteBtn.addEventListener("click", () => {
     void index.openDayNote(month, day, focusYear);
   });
@@ -70,7 +81,6 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     const latestEntry = index.getEntry(month, day);
     const filledCount = configuredYears.filter((y) => latestEntry?.sections.get(y)?.hasContent).length;
     progressEl.setText(strings.yearsFilledProgress(filledCount, configuredYears.length));
-    openBtnLabel.setText(latestEntry ? strings.openNote : strings.createNote);
   };
   updatePanelProgress();
 
@@ -171,23 +181,40 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       const latestEntry = index.getEntry(month, day);
       const currentContent = latestEntry?.sections.get(year)?.content ?? "";
+      const entryAf = latestEntry?.filePath
+        ? app.vault.getAbstractFileByPath(latestEntry.filePath)
+        : null;
+      const entryFile = entryAf instanceof TFile ? entryAf : null;
 
-      const textarea = cardBody.createEl("textarea", {
-        cls: "fyc-inline-textarea",
-        attr: {
-          placeholder: getEditorPlaceholder(locale),
-          rows: "5",
-        },
-      });
-      textarea.value = currentContent;
-
+      let latestDraft = currentContent;
       let lastSavedContent = currentContent;
-      let isComposing = false;
       let isClosing = false;
       let debounceTimer: number | null = null;
+      let blurCheckTimer: number | null = null;
+      let outsideTimer: number | null = null;
       let activeSavePromise: Promise<void> | null = null;
-      let lastAppliedHeight = 0;
-      let doneBtn: HTMLButtonElement | null = null;
+      let pendingTap: { x: number; y: number; time: number; pointerId: number } | null = null;
+      let sectionEditor: EmbeddedSectionEditor | null = null;
+
+      const OUTSIDE_IGNORE_SELECTOR =
+        ".mobile-toolbar, .suggestion-container, .prompt, .menu, .modal-container, .popover";
+
+      const isVisibleOverlayOpen = (): boolean => {
+        const nodes = document.body.querySelectorAll(
+          ".suggestion-container, .prompt, .menu, .modal-container"
+        );
+        for (let i = 0; i < nodes.length; i++) {
+          const el = nodes[i];
+          if (
+            el instanceof HTMLElement &&
+            el.getClientRects().length > 0 &&
+            window.getComputedStyle(el).display !== "none"
+          ) {
+            return true;
+          }
+        }
+        return false;
+      };
 
       const clearDebounce = () => {
         if (debounceTimer !== null) {
@@ -196,30 +223,25 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         }
       };
 
+      const clearBlurCheck = () => {
+        if (blurCheckTimer !== null) {
+          window.clearTimeout(blurCheckTimer);
+          blurCheckTimer = null;
+        }
+      };
+
       const updateEditingStatus = (stateText?: string) => {
-        const { charCount } = computeContentMetrics(textarea.value);
+        const { charCount } = computeContentMetrics(latestDraft);
         statusEl.setText(
           stateText ? strings.charCountWithState(charCount, stateText) : strings.charCount(charCount)
         );
-      };
-
-      const autoResize = () => {
-        if (!textarea.isConnected) return;
-        textarea.style.height = "auto";
-        const nextHeight = Math.max(116, textarea.scrollHeight + 4);
-        if (Math.abs(nextHeight - lastAppliedHeight) >= 2) {
-          textarea.style.height = `${nextHeight}px`;
-          lastAppliedHeight = nextHeight;
-        } else if (lastAppliedHeight > 0) {
-          textarea.style.height = `${lastAppliedHeight}px`;
-        }
       };
 
       const performSave = async (): Promise<void> => {
         if (activeSavePromise) {
           await activeSavePromise;
         }
-        const snapshot = textarea.value;
+        const snapshot = latestDraft;
         if (snapshot === lastSavedContent) return;
 
         updateEditingStatus(strings.stateSaving);
@@ -227,8 +249,15 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           .saveYearContent(month, day, year, snapshot, { silent: true })
           .then(() => {
             lastSavedContent = snapshot;
-            const { charCount } = computeContentMetrics(textarea.value);
-            if (textarea.value === snapshot) {
+            const latestAfterSave = index.getEntry(month, day);
+            if (latestAfterSave?.filePath && sectionEditor) {
+              const af = app.vault.getAbstractFileByPath(latestAfterSave.filePath);
+              if (af instanceof TFile) {
+                sectionEditor.setFile(af);
+              }
+            }
+            const { charCount } = computeContentMetrics(latestDraft);
+            if (!isClosing && latestDraft === snapshot) {
               statusEl.setText(strings.charCountWithState(charCount, strings.stateSaved));
             }
             updatePanelProgress();
@@ -237,7 +266,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           .catch((err) => {
             console.error("Failed to save card content:", err);
             new Notice(strings.noticeSaveFailed);
-            updateEditingStatus(strings.stateSaveFailed);
+            if (!isClosing) {
+              updateEditingStatus(strings.stateSaveFailed);
+            }
           })
           .finally(() => {
             if (activeSavePromise === saveTask) {
@@ -259,10 +290,19 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       const cleanupListeners = () => {
         clearDebounce();
+        clearBlurCheck();
+        if (outsideTimer !== null) {
+          window.clearTimeout(outsideTimer);
+          outsideTimer = null;
+        }
         window.removeEventListener("keydown", onWindowKeyDown, true);
-        if (doneBtn) {
-          doneBtn.remove();
-          doneBtn = null;
+        document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+        document.removeEventListener("pointerdown", onMobilePointerDown, true);
+        document.removeEventListener("pointerup", onMobilePointerUp, true);
+        pendingTap = null;
+        if (sectionEditor) {
+          sectionEditor.destroy();
+          sectionEditor = null;
         }
         if (activeEditCleanup === cleanupListeners) {
           activeEditCleanup = null;
@@ -272,14 +312,62 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       const finishEditing = async () => {
         if (isClosing) return;
         isClosing = true;
+        if (sectionEditor) {
+          latestDraft = sectionEditor.getValue();
+        }
         cleanupListeners();
         await performSave();
         renderReadMode();
         opts.onEditEnd?.();
       };
 
+      const onOutsidePointerDown = (evt: PointerEvent) => {
+        if (isClosing || Platform.isMobile) return;
+        const target = evt.target as HTMLElement | null;
+        if (!target) return;
+        if (card.contains(target)) return;
+        if (target.closest(OUTSIDE_IGNORE_SELECTOR)) return;
+        void finishEditing();
+      };
+
+      const onMobilePointerDown = (evt: PointerEvent) => {
+        if (isClosing || !Platform.isMobile) return;
+        const target = evt.target as HTMLElement | null;
+        if (!target || card.contains(target) || target.closest(OUTSIDE_IGNORE_SELECTOR)) {
+          pendingTap = null;
+          return;
+        }
+        pendingTap = {
+          x: evt.clientX,
+          y: evt.clientY,
+          time: Date.now(),
+          pointerId: evt.pointerId,
+        };
+      };
+
+      const onMobilePointerUp = (evt: PointerEvent) => {
+        if (!pendingTap || isClosing || evt.pointerId !== pendingTap.pointerId) return;
+        const tap = pendingTap;
+        pendingTap = null;
+        const target = evt.target as HTMLElement | null;
+        if (!target || card.contains(target) || target.closest(OUTSIDE_IGNORE_SELECTOR)) {
+          return;
+        }
+        const dx = evt.clientX - tap.x;
+        const dy = evt.clientY - tap.y;
+        const dt = Date.now() - tap.time;
+        if (Math.hypot(dx, dy) < 10 && dt < 450) {
+          void finishEditing();
+        }
+      };
+
       const onWindowKeyDown = (evt: KeyboardEvent) => {
-        if (document.activeElement !== textarea || evt.isComposing) return;
+        if (!sectionEditor || evt.isComposing) return;
+        const focusedInside =
+          sectionEditor.containsTarget(document.activeElement) ||
+          sectionEditor.containsTarget(evt.target);
+        if (!focusedInside) return;
+        if (isVisibleOverlayOpen()) return;
         if (((evt.metaKey || evt.ctrlKey) && evt.key === "Enter") || evt.key === "Escape") {
           evt.preventDefault();
           evt.stopImmediatePropagation();
@@ -289,61 +377,83 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       activeEditCleanup = cleanupListeners;
       window.addEventListener("keydown", onWindowKeyDown, true);
+      outsideTimer = window.setTimeout(() => {
+        outsideTimer = null;
+        if (isClosing) return;
+        if (Platform.isMobile) {
+          document.addEventListener("pointerdown", onMobilePointerDown, true);
+          document.addEventListener("pointerup", onMobilePointerUp, true);
+        } else {
+          document.addEventListener("pointerdown", onOutsidePointerDown, true);
+        }
+      }, 0);
 
-      if (Platform.isMobile) {
-        doneBtn = cardActions.createEl("button", {
-          cls: "fyc-done-btn",
-          text: strings.btnDone,
-          attr: { type: "button" },
-        });
-        doneBtn.addEventListener("click", (evt) => {
-          evt.stopPropagation();
-          void finishEditing();
-        });
-      }
-
-      textarea.addEventListener("compositionstart", () => {
-        isComposing = true;
-        clearDebounce();
-      });
-
-      textarea.addEventListener("compositionend", () => {
-        isComposing = false;
-        updateEditingStatus(strings.stateEditing);
-        scheduleAutoSave();
-      });
-
-      textarea.addEventListener("input", () => {
-        autoResize();
-        if (!isComposing) {
+      sectionEditor = new EmbeddedSectionEditor({
+        app,
+        containerEl: cardBody,
+        file: entryFile,
+        value: currentContent,
+        placeholder: getEditorPlaceholder(locale, Platform.isMobile ? "mobile-inline" : "desktop"),
+        sourceMode: false,
+        minHeightPx: 116,
+        onChange: (value, composing) => {
+          latestDraft = value;
+          if (!composing) {
+            updateEditingStatus(strings.stateEditing);
+            scheduleAutoSave();
+          }
+        },
+        onCompositionEnd: (value) => {
+          latestDraft = value;
           updateEditingStatus(strings.stateEditing);
           scheduleAutoSave();
-        }
-      });
-
-      textarea.addEventListener("blur", () => {
-        if (Platform.isMobile) {
-          // On iOS WKWebView, blur happens during IME switching / keyboard dismiss / copy-paste menus.
-          // Never destroy the textarea on blur; flush silently instead.
-          clearDebounce();
-          void performSave();
-          return;
-        }
-        void finishEditing();
+        },
+        onFocus: () => {
+          clearBlurCheck();
+        },
+        onBlur: (evt) => {
+          if (Platform.isMobile) {
+            // On iOS WKWebView, blur happens during IME switching / keyboard dismiss / copy-paste menus.
+            // Never destroy the editor on blur; flush silently instead.
+            clearDebounce();
+            void performSave();
+            return;
+          }
+          clearBlurCheck();
+          const related = evt.relatedTarget as HTMLElement | null;
+          if (
+            related &&
+            (sectionEditor?.containsTarget(related) ||
+              related.closest(".suggestion-container, .prompt, .menu"))
+          ) {
+            return;
+          }
+          blurCheckTimer = window.setTimeout(() => {
+            blurCheckTimer = null;
+            if (isClosing || !sectionEditor) return;
+            if (
+              sectionEditor.containsTarget(document.activeElement) ||
+              isVisibleOverlayOpen()
+            ) {
+              return;
+            }
+            void finishEditing();
+          }, 20);
+        },
+        onSubmitOrEscape: () => {
+          void finishEditing();
+        },
       });
 
       updateEditingStatus();
 
       if (Platform.isMobile) {
-        // Focus synchronously inside the user's click gesture so iOS WKWebView opens the software keyboard reliably.
-        autoResize();
-        textarea.focus({ preventScroll: true });
+        sectionEditor.focus(true);
       } else {
         window.requestAnimationFrame(() => {
-          autoResize();
-          textarea.focus({ preventScroll: true });
-          const len = textarea.value.length;
-          textarea.setSelectionRange(len, len);
+          if (!isClosing && sectionEditor) {
+            sectionEditor.focus(true);
+          }
         });
       }
     };

@@ -14,15 +14,24 @@ Compare the same day across five years at a glance, spot missing days in your cu
 
 - **3-Tier Responsive Board**
   - **Large Month Grid** *(Desktop & iPad)*: Every calendar cell shows inline previews across years, with a **Focus** toggle (filled years + current focus year) and **All 5Y** toggle. Click any cell to open a physics-sampled **Arc-Peek** modal editor.
-  - **Compact Split** *(Medium panes & sidebars)*: Month/Week/Day views paired side-by-side with a scrollable 5-year card editor.
+  - **Compact Split** *(Medium panes & sidebars)*: Compact month grid paired side-by-side with a scrollable 5-year card editor; hover or tap the bottom-right year legend to inspect heatmap word-count tiers.
   - **Compact Stacked** *(Mobile & narrow panes)*: On phones, **5-year cards sit on top**, followed by an inline toolbar and the compact calendar below for effortless thumb editing and date browsing.
 - **Muted Morandi 5-Year Palette & Neon LED Dots**
   - Distinct Morandi hue per year (`2026`–`2030` by default), paired with 4-tier word-count heatmap shading and glowing LED dots indicating entry depth for each year.
 - **Missing-Day Tracking**
   - Past & today empty dates in the current focus year are marked with subtle terracotta cues, plus a clickable **`N missing`** pill that cycles through unwritten days newest-first.
-- **Lossless Markdown Editing**
-  - Buttonless, IME-safe auto-save (`500ms` debounce, `⌘↵` / `Esc` to finish).
+- **Embedded Native Live Preview & Lossless Editing**
+  - Native Obsidian CodeMirror 6 **Live Preview** across both Compact 5-year cards and Large Arc-Peek modal, plus a **Source mode** toggle (`code-2`) in Peek.
+  - Supports native Obsidian Markdown hotkeys (`⌘B`, etc.) and third-party editor plugin shortcuts (such as PanGu).
+  - Unified click/tap outside to auto-save (`500ms` IME-safe debounce) and exit editing (mobile tap-gesture guard avoids accidental exits while scrolling and passes through `.mobile-toolbar`), or press `⌘↵` / `Esc`.
   - Atomic `vault.process` updates preserve existing headings (e.g. `## 2026 Wed` or `## 2026 周三`), CRLF/LF line endings, and clean single-blank-line spacing.
+- **Keyboard Navigation & Quick Actions**
+  - Use `←` / `→` to step across days, `↑` / `↓` to jump across weeks, `Enter` to edit the focus year (or open Peek in Large view), and `T` to jump to today.
+  - Standalone year dropdown left of `< Month >`, double-click/tap month or date heading to return to today, toolbar settings gear `[⚙]`, unified `external-link` open-note icon across views, and an Obsidian-native **Hotkey** entry in settings (recommended: `⌘ ⇧ Y` / `Ctrl + Shift + Y`).
+- **Zero Prerequisites (No Templater Required)**
+  - **Create on Demand**: Click any date and start writing — folders, daily `.md` files, and year headings are automatically generated for you.
+  - **One-Click 366-Day Initialization**: Prefer pre-generating all 366 daily blank templates upfront? Trigger the safe initializer from settings or the empty-vault onboarding banner (never overwrites existing notes).
+  - **Locale-Aware Year Headings**: Newly generated files automatically match your active UI language (`## 2026 Wed`, `## 2026 周三`, or `## 2026 週三`), while existing headings remain untouched.
 - **Trilingual UI**
   - Supports **English**, **简体中文**, and **繁體中文** — automatically following Obsidian's language setting, or manually selectable in plugin settings.
 - **Optional Backdrop Blur Toggle**
@@ -104,10 +113,17 @@ npm run deploy
 | Start year & span | Starting year and consecutive years per file | `2026`, `5` years |
 | Year heading level | Markdown heading level for each year section | `H2 (##)` |
 | Interface language | Auto-follow Obsidian, `简体中文`, `繁體中文`, or `English` | `auto` |
-| Default layout / granularity | Auto / Compact / Large; Month / Week / Day | `auto`, `month` |
+| Default layout mode | Auto / Compact / Large | `auto` |
 | Word-count heatmap thresholds | Three ascending cutoffs for L1–L4 shading intensity | `40, 120, 260` |
 | Peek backdrop blur | Toggle glassmorphism blur behind the Large-grid Peek card | `true` |
 | Follow active diary note | Jump the board to the currently open daily note | `true` |
+| Hotkey to open Five-Year Folio | Jump to Obsidian's native Hotkeys panel (recommended: `⌘ ⇧ Y` / `Ctrl + Shift + Y`) | Unset |
+
+---
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md) for detailed release notes across versions.
 
 ---
 

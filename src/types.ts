@@ -6,8 +6,6 @@ export type LayoutMode = "auto" | "compact" | "large";
 
 export type EffectiveLayout = "compact-stacked" | "compact-split" | "large";
 
-export type CompactGranularity = "month" | "week" | "day";
-
 export type HeatLevel = 0 | 1 | 2 | 3 | 4;
 
 export type YearFilter = "all" | "filled";
@@ -24,7 +22,6 @@ export interface FiveYearSettings {
   headingLevel: number;
   weekStartsOn: 0 | 1;
   layoutMode: LayoutMode;
-  compactGranularity: CompactGranularity;
   yearFilter: YearFilter;
   largeCellDensity: LargeCellDensity;
   heatmapThresholds: [number, number, number];

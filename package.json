@@ -1,6 +1,6 @@
 {
   "name": "five-year-folio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browse and edit Hobonichi-style five-year diary notes in a responsive board with multi-year cards and Peek editing.",
   "main": "main.js",
   "scripts": {

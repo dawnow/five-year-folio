@@ -275,25 +275,20 @@ export function normalizeFiveYearMarkdown(markdown: string, headingLevel: number
 }
 
 /**
- * Generates a fresh Hobonichi five-year diary markdown file with `## YYYY 周X` headings.
+ * Generates a fresh Hobonichi five-year diary markdown file with year headings.
  */
 export function generateDayTemplate(
   month: number,
   day: number,
   years: number[],
-  headingLevel: number
+  headingLevel: number,
+  getWeekday: (year: number, month: number, day: number) => string = getChineseWeekday
 ): string {
   const hashes = "#".repeat(headingLevel);
   const chunks: string[] = [];
 
   for (const year of years) {
-    let weekday = "";
-    if (!(month === 2 && day === 29)) {
-      weekday = getChineseWeekday(year, month, day);
-    } else {
-      // Even on non-leap years, match user's template convention using Date overflow or weekday calc
-      weekday = getChineseWeekday(year, month, day);
-    }
+    const weekday = getWeekday(year, month, day);
     chunks.push(`${hashes} ${year} ${weekday}\n\n`);
   }
 

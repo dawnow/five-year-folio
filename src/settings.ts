@@ -1,8 +1,7 @@
-import { AbstractInputSuggest, App, PluginSettingTab, Setting, TFolder } from "obsidian";
+import { AbstractInputSuggest, App, Platform, PluginSettingTab, Setting, TFolder } from "obsidian";
 import { t } from "./i18n";
 import { parseHeatmapThresholds } from "./parser/dateUtils";
 import {
-  CompactGranularity,
   FiveYearSettings,
   LanguageSetting,
   LargeCellDensity,
@@ -10,6 +9,7 @@ import {
   StartupAction,
   YearFilter,
 } from "./types";
+import { InitDaysModal } from "./views/components/InitDaysModal";
 import type FiveYearCalendarPlugin from "./main";
 
 export const DEFAULT_SETTINGS: FiveYearSettings = {
@@ -20,7 +20,6 @@ export const DEFAULT_SETTINGS: FiveYearSettings = {
   headingLevel: 2,
   weekStartsOn: 1,
   layoutMode: "auto",
-  compactGranularity: "month",
   yearFilter: "all",
   largeCellDensity: "focused",
   heatmapThresholds: [40, 120, 260],
@@ -74,6 +73,61 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
   }
 }
 
+interface HotkeyBinding {
+  modifiers: string[];
+  key: string;
+}
+
+function formatHotkeyLabel(hotkey: HotkeyBinding): string {
+  const isMac = Platform.isMacOS;
+  const modMap: Record<string, string> = isMac
+    ? { Mod: "⌘", Meta: "⌘", Shift: "⇧", Alt: "⌥", Ctrl: "⌃" }
+    : { Mod: "Ctrl", Meta: "Win", Shift: "Shift", Alt: "Alt", Ctrl: "Ctrl" };
+  const mods = hotkey.modifiers.map((m) => modMap[m] ?? m);
+  const key = hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key;
+  return [...mods, key].join(isMac ? " " : " + ");
+}
+
+function getCommandHotkeys(app: App, commandId: string): HotkeyBinding[] {
+  const manager = (
+    app as unknown as {
+      hotkeyManager?: {
+        getHotkeys?: (id: string) => HotkeyBinding[] | undefined;
+        getDefaultHotkeys?: (id: string) => HotkeyBinding[] | undefined;
+      };
+    }
+  ).hotkeyManager;
+  const custom = manager?.getHotkeys?.(commandId);
+  if (custom !== undefined) return custom;
+  return manager?.getDefaultHotkeys?.(commandId) ?? [];
+}
+
+function openHotkeysSettingsFiltered(app: App, query: string): void {
+  const appWithSetting = app as unknown as {
+    setting?: {
+      open?: () => void;
+      openTabById?: (id: string) => void;
+      activeTab?: {
+        setQuery?: (q: string) => void;
+        searchComponent?: { setValue?: (v: string) => void };
+        updateHotkeyVisibility?: () => void;
+      };
+    };
+  };
+  const setting = appWithSetting.setting;
+  if (!setting) return;
+  setting.open?.();
+  setting.openTabById?.("hotkeys");
+  const tab = setting.activeTab;
+  if (!tab) return;
+  if (typeof tab.setQuery === "function") {
+    tab.setQuery(query);
+  } else {
+    tab.searchComponent?.setValue?.(query);
+    tab.updateHotkeyVisibility?.();
+  }
+}
+
 export class FiveYearSettingTab extends PluginSettingTab {
   plugin: FiveYearCalendarPlugin;
 
@@ -113,6 +167,18 @@ export class FiveYearSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.settings.filePattern = value.trim() || "MM/MM月DD日";
             await this.plugin.saveSettings({ rebuildIndex: true });
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(s.settingInitAllName)
+      .setDesc(s.settingInitAllDesc)
+      .addButton((button) =>
+        button
+          .setButtonText(s.settingInitAllBtn)
+          .setCta()
+          .onClick(() => {
+            new InitDaysModal(this.app, this.plugin).open();
           })
       );
 
@@ -211,21 +277,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(s.settingGranularityName)
-      .setDesc(s.settingGranularityDesc)
-      .addDropdown((dropdown) =>
-        dropdown
-          .addOption("month", s.granOptMonth)
-          .addOption("week", s.granOptWeek)
-          .addOption("day", s.granOptDay)
-          .setValue(this.plugin.settings.compactGranularity)
-          .onChange(async (value) => {
-            this.plugin.settings.compactGranularity = value as CompactGranularity;
-            await this.plugin.saveSettings({ refreshViews: true });
-          })
-      );
-
-    new Setting(containerEl)
       .setName(s.settingYearFilterName)
       .setDesc(s.settingYearFilterDesc)
       .addDropdown((dropdown) =>
@@ -315,5 +366,26 @@ export class FiveYearSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings({ refreshStatusBar: true });
         })
       );
+
+    const recommendedHotkey = Platform.isMacOS ? "⌘ ⇧ Y" : "Ctrl + Shift + Y";
+    const hotkeySetting = new Setting(containerEl)
+      .setName(s.settingHotkeyName)
+      .setDesc(s.settingHotkeyDesc(recommendedHotkey));
+
+    const hotkeys = getCommandHotkeys(this.app, `${this.plugin.manifest.id}:open-five-year-folio`);
+    const badgesEl = hotkeySetting.controlEl.createDiv({ cls: "fyc-hotkey-badges" });
+    if (hotkeys.length > 0) {
+      for (const hk of hotkeys) {
+        badgesEl.createSpan({ cls: "setting-hotkey", text: formatHotkeyLabel(hk) });
+      }
+    } else {
+      badgesEl.createSpan({ cls: "fyc-hotkey-unset", text: s.settingHotkeyUnset });
+    }
+
+    hotkeySetting.addButton((btn) =>
+      btn.setButtonText(s.settingHotkeyBtn).onClick(() => {
+        openHotkeysSettingsFiltered(this.app, this.plugin.manifest.name);
+      })
+    );
   }
 }

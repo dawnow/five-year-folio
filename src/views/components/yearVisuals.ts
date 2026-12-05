@@ -62,3 +62,35 @@ export function renderYearDotsRow(
     dot.setAttr("title", label);
   }
 }
+
+/**
+ * Triggers a callback on desktop double-click or mobile double-tap while preventing text selection.
+ */
+export function bindDoubleTap(el: HTMLElement, onDoubleActivate: () => void): void {
+  let lastTriggerAt = 0;
+  let lastTouchTapAt = 0;
+
+  const fire = () => {
+    const now = Date.now();
+    if (now - lastTriggerAt < 350) return;
+    lastTriggerAt = now;
+    onDoubleActivate();
+  };
+
+  el.addEventListener("dblclick", (evt) => {
+    evt.preventDefault();
+    fire();
+  });
+
+  el.addEventListener("pointerup", (evt) => {
+    if (evt.pointerType !== "touch") return;
+    const now = Date.now();
+    if (now - lastTouchTapAt <= 320) {
+      lastTouchTapAt = 0;
+      evt.preventDefault();
+      fire();
+    } else {
+      lastTouchTapAt = now;
+    }
+  });
+}

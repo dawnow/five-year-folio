@@ -130,13 +130,6 @@ export default class FiveYearCalendarPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const loaded = (await this.loadData()) as Partial<FiveYearSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
-    if (
-      this.settings.compactGranularity !== "month" &&
-      this.settings.compactGranularity !== "week" &&
-      this.settings.compactGranularity !== "day"
-    ) {
-      this.settings.compactGranularity = "month";
-    }
     if (this.settings.yearFilter !== "all" && this.settings.yearFilter !== "filled") {
       this.settings.yearFilter = "all";
     }
@@ -206,7 +199,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
   }
 
   private queueFileUpdate(file: TFile): void {
-    if (this.index.isSelfSaving(file.path)) return;
+    if (this.index.isBatchOperating() || this.index.isSelfSaving(file.path)) return;
     this.pendingFiles.add(file);
     if (this.flushFilesTimer !== null) {
       window.clearTimeout(this.flushFilesTimer);
@@ -338,5 +331,16 @@ export default class FiveYearCalendarPlugin extends Plugin {
     }
 
     this.app.workspace.revealLeaf(leaf);
+  }
+
+  openSettingsTab(): void {
+    const appWithSetting = this.app as unknown as {
+      setting?: {
+        open?: () => void;
+        openTabById?: (id: string) => void;
+      };
+    };
+    appWithSetting.setting?.open?.();
+    appWithSetting.setting?.openTabById?.(this.manifest.id);
   }
 }

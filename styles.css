@@ -18,13 +18,26 @@
 
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  box-sizing: border-box;
   padding: 10px 14px 14px;
   gap: 10px;
   font-family: var(--font-interface);
   color: var(--text-normal);
   background: transparent;
+}
+
+.fyc-root *,
+.fyc-root *::before,
+.fyc-root *::after,
+.fyc-popover *,
+.fyc-popover *::before,
+.fyc-popover *::after {
+  box-sizing: border-box;
 }
 
 .theme-dark .fyc-root,
@@ -83,32 +96,32 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.fyc-period-trigger-wrap {
+.fyc-period-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-width: 108px;
-  justify-content: center;
+  gap: 2px;
 }
 
 .fyc-inline-year-btn {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 26px;
-  padding: 0 6px;
-  border: none;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border: var(--fyc-border);
   border-radius: var(--radius-s, 6px);
-  background: color-mix(in srgb, var(--background-modifier-hover) 55%, transparent);
+  background: var(--background-secondary);
   color: var(--text-normal);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   box-shadow: none;
   font-variant-numeric: tabular-nums;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .fyc-inline-year-btn:hover {
@@ -127,10 +140,27 @@
 }
 
 .fyc-period-sub {
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 6px;
   font-size: 0.9rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-s, 5px);
+  transition: background-color 120ms ease;
+}
+
+.fyc-period-sub.is-interactive,
+.fyc-cards-date.is-interactive {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fyc-period-sub.is-interactive:hover,
+.fyc-cards-date.is-interactive:hover {
+  background: var(--background-modifier-hover);
 }
 
 .fyc-year-menu {
@@ -257,6 +287,11 @@
   color: var(--text-normal);
 }
 
+.fyc-icon-btn.is-active {
+  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  color: var(--interactive-accent);
+}
+
 .fyc-icon-btn svg {
   width: 15px;
   height: 15px;
@@ -301,11 +336,6 @@
 }
 .fyc-btn-primary:hover {
   background: var(--interactive-accent-hover);
-}
-
-.fyc-btn-icon svg {
-  width: 13px;
-  height: 13px;
 }
 
 .fyc-badge {
@@ -491,15 +521,24 @@
 .fyc-workspace.is-compact-stacked {
   flex-direction: column;
   gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
 .fyc-workspace.is-compact-stacked .fyc-primary-pane {
   flex-shrink: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .fyc-workspace.is-compact-stacked .fyc-side-pane {
   flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   border-top: var(--fyc-border);
   padding-top: 10px;
 }
@@ -529,12 +568,16 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .fyc-weekday-headers {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
+  width: 100%;
 }
 
 .fyc-weekday-header {
@@ -543,12 +586,14 @@
   font-weight: 600;
   color: var(--text-muted);
   padding: 2px 0;
+  min-width: 0;
 }
 
 .fyc-compact-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
+  width: 100%;
 }
 
 .fyc-compact-cell {
@@ -557,8 +602,12 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   min-height: 52px;
-  padding: 6px 4px;
+  padding: 6px 2px;
   border-radius: var(--fyc-radius);
   border: 1px solid transparent;
   background: var(--background-secondary);
@@ -716,10 +765,70 @@
   border: 1px solid var(--background-modifier-border);
 }
 
+.fyc-year-legend-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 6px;
+  cursor: help;
+  outline: none;
+  transition: background-color 120ms ease;
+}
+
+.fyc-year-legend-wrap:hover,
+.fyc-year-legend-wrap:focus-visible,
+.fyc-year-legend-wrap.is-tooltip-open {
+  background: var(--background-modifier-hover);
+}
+
 .fyc-year-legend {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.fyc-heat-tooltip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: var(--fyc-border);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s, 0 4px 16px rgba(0, 0, 0, 0.14));
+  min-width: 150px;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 32px));
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.fyc-year-legend-wrap:hover .fyc-heat-tooltip,
+.fyc-year-legend-wrap:focus-within .fyc-heat-tooltip,
+.fyc-year-legend-wrap.is-tooltip-open .fyc-heat-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.fyc-heat-tooltip-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.fyc-heat-tooltip-range {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .fyc-legend-item {
@@ -757,104 +866,6 @@
 }
 
 /* =========================================================
-   Mode 1 Granularities: Week / Day
-   ========================================================= */
-
-.fyc-week-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.fyc-week-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px 11px;
-  border-radius: var(--fyc-radius);
-  border: var(--fyc-border);
-  background: var(--background-secondary);
-  cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.fyc-week-row:hover {
-  background: var(--background-modifier-hover);
-}
-
-.fyc-week-row.is-selected {
-  border-color: var(--interactive-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-primary));
-}
-
-.fyc-week-row-left {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.fyc-week-date-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.fyc-week-date {
-  font-weight: 600;
-  font-size: 0.84rem;
-}
-
-.fyc-week-weekday {
-  font-size: 0.74rem;
-  color: var(--text-muted);
-}
-
-.fyc-week-row-previews {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.fyc-week-preview-line {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-.fyc-week-preview-line:hover {
-  background: var(--background-modifier-hover);
-}
-
-.fyc-week-preview-text {
-  font-family: var(--font-text);
-  font-size: 0.78rem;
-  color: var(--text-normal);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fyc-week-empty {
-  font-size: 0.74rem;
-  color: var(--text-faint);
-}
-
-/* Single Day spread */
-.fyc-day-spread {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  justify-content: center;
-}
-
-.fyc-day-spread .fyc-cards-panel.is-spacious {
-  width: 100%;
-  max-width: 760px;
-}
-
-/* =========================================================
    5-Year Cards Side Panel
    ========================================================= */
 
@@ -862,10 +873,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .fyc-cards-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -875,17 +890,25 @@
   padding: 2px 0 6px;
   background: var(--background-primary);
   border-bottom: var(--fyc-border);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .fyc-cards-title-wrap {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .fyc-cards-date {
   font-size: 1rem;
   font-weight: 700;
+  padding: 1px 5px;
+  margin-left: -5px;
+  border-radius: var(--radius-s, 5px);
+  transition: background-color 120ms ease;
 }
 
 .fyc-cards-progress {
@@ -898,6 +921,9 @@
   flex-direction: column;
   gap: 9px;
   padding-bottom: 12px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .fyc-year-card {
@@ -906,6 +932,9 @@
   border-radius: var(--fyc-radius);
   background: var(--background-secondary);
   padding: 9px 11px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
@@ -1000,26 +1029,10 @@
   margin-right: 4px;
 }
 
-.fyc-done-btn {
-  height: 24px;
-  padding: 0 9px;
-  margin-left: 4px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  border-radius: 999px;
-  border: 1px solid var(--fyc-slot-color);
-  background: transparent;
-  color: var(--fyc-slot-color);
-  cursor: pointer;
-  box-shadow: none;
-}
-
-.fyc-done-btn:active {
-  background: color-mix(in srgb, var(--fyc-slot-color) 14%, transparent);
-}
-
 .fyc-year-card-body {
   cursor: text;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .fyc-card-markdown {
@@ -1027,6 +1040,21 @@
   font-size: 0.86rem;
   line-height: 1.6;
   color: var(--text-normal);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fyc-card-markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.fyc-card-markdown pre,
+.fyc-card-markdown table {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .fyc-card-markdown p:first-child {
@@ -1047,16 +1075,190 @@
   color: var(--text-muted);
 }
 
-.fyc-year-card .fyc-inline-textarea,
-.fyc-year-card .fyc-inline-textarea:hover,
-.fyc-year-card .fyc-inline-textarea:focus,
-.fyc-year-card .fyc-inline-textarea:active {
+/* =========================================================
+   Embedded Native Markdown Editor (Live Preview & Source)
+   ========================================================= */
+
+.fyc-embedded-editor {
+  --fyc-editor-min-height: 116px;
+  --file-margins: 0px;
+  --file-margins-top: 0px;
+  --file-margins-bottom: 0px;
+  --file-margins-x: 0px;
+  --file-margins-y: 0px;
+  position: relative;
   width: 100%;
-  min-height: 116px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fyc-editor-mount {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fyc-editor-placeholder {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-text);
+  font-size: 0.82rem;
+  line-height: 1.56;
+  color: var(--text-faint);
+  opacity: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  z-index: 1;
+  transition: opacity 100ms ease;
+}
+
+.fyc-editor-placeholder.is-visible {
+  opacity: 0.85;
+}
+
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6,
+.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6,
+.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 {
+  --file-margins: 0px;
+  --file-margins-top: 0px;
+  --file-margins-bottom: 0px;
+  --file-margins-x: 0px;
+  --file-margins-y: 0px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--fyc-editor-min-height);
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent;
+  font-family: var(--font-text);
+}
+
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .mod-header,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .mod-header,
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .inline-title,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .inline-title,
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .metadata-container,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .metadata-container,
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .embedded-backlinks,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .embedded-backlinks,
+.fyc-root .fyc-embedded-editor .cm-gutters,
+.fyc-peek-card .fyc-embedded-editor .cm-gutters {
+  display: none !important;
+}
+
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
+.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
+.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor {
+  height: auto !important;
+  min-height: var(--fyc-editor-min-height);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  font-family: var(--font-text);
+  font-size: 0.88rem;
+  line-height: 1.68;
+}
+
+.fyc-embedded-editor .cm-editor.cm-focused {
+  outline: none;
+  box-shadow: none;
+}
+
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
+  overflow-x: hidden;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-family: var(--font-text);
+}
+
+.fyc-year-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-year-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
+  overflow: visible !important;
+}
+
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
+.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
+.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer {
+  min-height: 0 !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
+.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
+.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
+.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content {
+  min-height: var(--fyc-editor-min-height);
+  padding: 2px 0 6px !important;
+  margin: 0 !important;
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fyc-embedded-editor .cm-line {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.fyc-embedded-editor .markdown-source-view.mod-cm6.is-source-only .cm-editor {
+  font-family: var(--font-text);
+}
+
+.fyc-popover-editor-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.fyc-popover-editor-wrap .fyc-embedded-editor .cm-editor {
+  font-size: 0.92rem;
+  line-height: 1.72;
+}
+
+.fyc-popover-editor-wrap .fyc-editor-placeholder {
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.fyc-embedded-editor .fyc-fallback-textarea,
+.fyc-embedded-editor .fyc-fallback-textarea:hover,
+.fyc-embedded-editor .fyc-fallback-textarea:focus,
+.fyc-embedded-editor .fyc-fallback-textarea:active {
+  width: 100%;
+  min-height: var(--fyc-editor-min-height);
   resize: none;
   font-family: var(--font-text);
-  font-size: 0.86rem;
-  line-height: 1.65;
+  font-size: 0.88rem;
+  line-height: 1.68;
   padding: 2px 0 0;
   margin: 0;
   border-radius: 0;
@@ -1067,7 +1269,7 @@
   color: var(--text-normal);
 }
 
-.fyc-year-card .fyc-inline-textarea::placeholder {
+.fyc-embedded-editor .fyc-fallback-textarea::placeholder {
   color: var(--text-faint);
   opacity: 0.85;
 }
@@ -1333,6 +1535,7 @@
   justify-content: space-between;
   padding: 14px 18px 8px;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .fyc-popover-date {
@@ -1352,6 +1555,7 @@
   gap: 6px;
   padding: 0 18px 11px;
   border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
 }
 
 .fyc-year-pill {
@@ -1427,8 +1631,9 @@
 
 .fyc-popover-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px 18px;
+  padding: 14px 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1440,6 +1645,7 @@
   gap: 7px;
   padding-bottom: 6px;
   border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+  flex-shrink: 0;
 }
 
 .fyc-popover-year-title {
@@ -1454,6 +1660,7 @@
 .fyc-popover .fyc-popover-textarea:active {
   width: 100%;
   min-height: 220px;
+  flex-shrink: 0;
   resize: none;
   font-family: var(--font-text);
   font-size: 0.9rem;
@@ -1474,13 +1681,24 @@
 }
 
 .fyc-popover-preview {
+  flex-shrink: 0;
+  height: auto;
   min-height: 110px;
-  padding: 8px 10px;
+  padding: 12px 14px;
   border-radius: var(--radius-s, 6px);
   background: var(--background-secondary);
   font-family: var(--font-text);
   font-size: 0.88rem;
   line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.fyc-popover-preview > :first-child {
+  margin-top: 0;
+}
+
+.fyc-popover-preview > :last-child {
+  margin-bottom: 0;
 }
 
 .fyc-empty-hint {
@@ -1495,6 +1713,7 @@
   gap: 4px;
   padding-top: 6px;
   border-top: 1px dashed var(--background-modifier-border);
+  flex-shrink: 0;
 }
 
 .fyc-popover-ref-title {
@@ -1535,11 +1754,16 @@
 
 .fyc-popover-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 4px 12px;
   padding: 10px 18px 12px;
   border-top: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .fyc-popover-status {
@@ -1555,13 +1779,21 @@
 /* Mobile touch-target & iOS WKWebView safety */
 .is-mobile .fyc-root {
   padding: 6px 12px 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 .is-mobile .fyc-workspace.is-compact-stacked {
   -webkit-overflow-scrolling: touch;
   padding-bottom: 96px;
+  overflow-x: hidden;
 }
 .is-mobile .fyc-cards-header {
   position: static;
+}
+.is-mobile .fyc-cards-date {
+  margin-left: 0;
+  padding: 1px 4px;
 }
 .is-mobile .fyc-year-card.is-editing {
   border-color: var(--fyc-slot-color);
@@ -1569,26 +1801,154 @@
   box-shadow: none;
   transition: none;
 }
-.is-mobile .fyc-year-card .fyc-inline-textarea,
-.is-mobile .fyc-year-card .fyc-inline-textarea:hover,
-.is-mobile .fyc-year-card .fyc-inline-textarea:focus,
-.is-mobile .fyc-year-card .fyc-inline-textarea:active,
-.is-mobile .fyc-popover .fyc-popover-textarea,
-.is-mobile .fyc-popover .fyc-popover-textarea:hover,
-.is-mobile .fyc-popover .fyc-popover-textarea:focus,
-.is-mobile .fyc-popover .fyc-popover-textarea:active {
+.is-mobile .fyc-embedded-editor .cm-editor,
+.is-mobile .fyc-embedded-editor .cm-content,
+.is-mobile .fyc-embedded-editor .fyc-fallback-textarea,
+.is-mobile .fyc-embedded-editor .fyc-fallback-textarea:hover,
+.is-mobile .fyc-embedded-editor .fyc-fallback-textarea:focus,
+.is-mobile .fyc-embedded-editor .fyc-fallback-textarea:active {
   font-size: max(16px, 0.94rem);
   -webkit-appearance: none;
   appearance: none;
 }
+.is-mobile .fyc-editor-placeholder {
+  font-size: 0.82rem;
+  line-height: 1.54;
+}
+.is-mobile .fyc-weekday-headers,
+.is-mobile .fyc-compact-grid {
+  gap: 3px;
+}
 .is-mobile .fyc-compact-cell {
-  min-height: 56px;
+  min-height: 52px;
+  padding: 5px 1px;
+}
+.is-mobile .fyc-year-dots {
+  gap: 2px;
+  max-width: 100%;
+}
+.is-mobile .fyc-dot {
+  width: 5px;
+  height: 5px;
 }
 .is-mobile .fyc-icon-btn {
   width: 32px;
   height: 32px;
 }
+.is-mobile .fyc-inline-year-btn {
+  height: 32px;
+}
 .is-mobile .fyc-seg-btn {
   height: 28px;
   padding: 4px 10px;
+}
+
+/* =========================================================
+   Empty-Vault Onboarding Banner & 366-Day Init Modal
+   ========================================================= */
+
+.fyc-onboarding-banner {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--fyc-radius);
+  border: 1px solid color-mix(in srgb, var(--fyc-year-0) 35%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--fyc-year-0) 7%, var(--background-secondary));
+  flex-shrink: 0;
+}
+
+.fyc-onboarding-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fyc-onboarding-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-normal);
+}
+
+.fyc-onboarding-desc {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.fyc-onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.fyc-onboarding-dismiss {
+  flex-shrink: 0;
+}
+
+.fyc-init-modal-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  border-radius: var(--radius-m, 8px);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.fyc-init-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.85rem;
+}
+
+.fyc-init-modal-label {
+  color: var(--text-muted);
+}
+
+.fyc-init-modal-value {
+  font-size: 0.8rem;
+}
+
+.fyc-init-modal-safe {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 8px 0;
+}
+
+.fyc-init-modal-progress {
+  min-height: 20px;
+  font-size: 0.8rem;
+  color: var(--text-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.fyc-init-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.fyc-hotkey-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-right: 4px;
+}
+
+.fyc-hotkey-unset {
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }

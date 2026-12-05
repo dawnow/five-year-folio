@@ -11,6 +11,7 @@ import {
   buildExpectedFilePath,
   compareCalendarDates,
   getCharCountLevel,
+  getDaysInMonth,
   getMonthGridDays,
   getNextMissingDay,
   getWeekDays,
@@ -187,10 +188,27 @@ function runTests(): void {
   const idx28 = insertedLF.indexOf("## 2028");
   assert.ok(idx26 < idx27 && idx27 < idx28);
 
-  // Template generation
+  // Template generation (default Chinese + localized weekdays)
   const tmpl = generateDayTemplate(12, 2, [2026, 2027, 2028, 2029, 2030], 2);
   assert.ok(tmpl.includes("## 2026 周三"));
   assert.ok(tmpl.includes("## 2030 周一"));
+
+  const tmplTW = generateDayTemplate(12, 2, [2026, 2027], 2, (y, m, d) =>
+    getLocalizedWeekday(y, m, d, "zh-TW")
+  );
+  assert.ok(tmplTW.includes("## 2026 週三"));
+
+  const tmplEN = generateDayTemplate(12, 2, [2026, 2027], 2, (y, m, d) =>
+    getLocalizedWeekday(y, m, d, "en")
+  );
+  assert.ok(tmplEN.includes("## 2026 Wed"));
+
+  // Leap-year full calendar count for 366-day initializer
+  let totalLeapDays = 0;
+  for (let m = 1; m <= 12; m++) {
+    totalLeapDays += getDaysInMonth(2028, m);
+  }
+  assert.equal(totalLeapDays, 366);
 
   // 4. Calendar grid math
   assert.equal(isLeapYear(2028), true);
@@ -204,6 +222,11 @@ function runTests(): void {
   assert.equal(week.length, 7);
   assert.deepEqual(week[0], { year: 2026, month: 11, day: 30 });
   assert.deepEqual(week[6], { year: 2026, month: 12, day: 6 });
+
+  const crossMonthWeek = getWeekDays({ year: 2026, month: 9, day: 29 }, 1);
+  assert.equal(crossMonthWeek.length, 7);
+  assert.deepEqual(crossMonthWeek[0], { year: 2026, month: 9, day: 28 });
+  assert.deepEqual(crossMonthWeek[6], { year: 2026, month: 10, day: 4 });
 
   // 5. Heatmap word-count levels & threshold parsing
   const thresholds: [number, number, number] = [40, 120, 260];
@@ -259,6 +282,23 @@ function runTests(): void {
   assert.equal(sTW.appName, "五年日記板");
   assert.equal(sEN.appName, "Five-Year Folio");
   assert.ok(sCN.today && sTW.today && sEN.today);
+  assert.ok(sCN.openSettingsTitle && sTW.openSettingsTitle && sEN.openSettingsTitle);
+  assert.ok(sCN.toggleSourceModeTitle && sTW.toggleSourceModeTitle && sEN.toggleSourceModeTitle);
+  assert.ok(sCN.toggleLivePreviewTitle && sTW.toggleLivePreviewTitle && sEN.toggleLivePreviewTitle);
+  assert.ok(sCN.settingHotkeyName && sTW.settingHotkeyName && sEN.settingHotkeyName);
+  assert.ok(
+    sCN.settingHotkeyDesc("⌘ ⇧ Y").includes("⌘ ⇧ Y") &&
+      sTW.settingHotkeyDesc("⌘ ⇧ Y").includes("⌘ ⇧ Y") &&
+      sEN.settingHotkeyDesc("⌘ ⇧ Y").includes("⌘ ⇧ Y")
+  );
+  assert.ok(sCN.settingHotkeyUnset && sTW.settingHotkeyUnset && sEN.settingHotkeyUnset);
+  assert.ok(sCN.settingHotkeyBtn && sTW.settingHotkeyBtn && sEN.settingHotkeyBtn);
+  assert.ok(sCN.heatTooltipTitle(2026).includes("2026"));
+  assert.ok(sTW.heatTooltipTitle(2026).includes("2026"));
+  assert.ok(sEN.heatTooltipTitle(2026).includes("2026"));
+  assert.ok(sCN.heatTooltipRange(40, 120, 260).includes("40") && sCN.heatTooltipRange(40, 120, 260).includes("260"));
+  assert.ok(sTW.heatTooltipRange(40, 120, 260).includes("40") && sTW.heatTooltipRange(40, 120, 260).includes("260"));
+  assert.ok(sEN.heatTooltipRange(40, 120, 260).includes("40") && sEN.heatTooltipRange(40, 120, 260).includes("260"));
 
   assert.equal(formatMonthDay(12, 2, "zh-CN"), "12月02日");
   assert.equal(formatMonthDay(12, 2, "zh-TW"), "12月02日");
@@ -272,9 +312,18 @@ function runTests(): void {
   assert.deepEqual(getLocalizedWeekdayHeaders(0, "compact", "en").slice(0, 2), ["Sun", "Mon"]);
 
   for (const loc of ["zh", "zh-CN", "zh-TW", "en"] as const) {
-    assert.ok(getEditorPlaceholder(loc).startsWith(KIERKEGAARD_QUOTE_DA));
+    for (const ctx of ["desktop", "mobile-inline", "mobile-peek"] as const) {
+      assert.ok(getEditorPlaceholder(loc, ctx).startsWith(KIERKEGAARD_QUOTE_DA));
+    }
   }
-  assert.ok(getEditorPlaceholder("en").includes("Auto-saves"));
+  assert.ok(getEditorPlaceholder("zh-CN", "desktop").includes("点击编辑区外"));
+  assert.ok(getEditorPlaceholder("zh-CN", "mobile-inline").includes("点击编辑区外"));
+  assert.ok(getEditorPlaceholder("zh-CN", "mobile-peek").includes("点击卡片外"));
+  assert.ok(getEditorPlaceholder("en", "desktop").includes("click outside"));
+  assert.ok(getEditorPlaceholder("en", "mobile-inline").includes("tap outside"));
+  assert.ok(sCN.popoverFooterHint.includes("点击卡片外") && sCN.popoverFooterHintMobile.includes("×"));
+  assert.ok(sTW.popoverFooterHint.includes("點擊卡片外") && sTW.popoverFooterHintMobile.includes("×"));
+  assert.ok(sEN.popoverFooterHint.includes("click outside") && sEN.popoverFooterHintMobile.includes("×"));
 
   assert.equal(
     stripMarkdownForPreview("- [x] 去看了 [[南京路|南京路61号]] **早茶** ![[img.png]]"),

@@ -1,8 +1,8 @@
 import { App, TFile, TFolder, normalizePath } from "obsidian";
+import { getLocalizedWeekday } from "../i18n";
 import {
   buildExpectedFilePath,
   formatMonthDayKey,
-  getChineseWeekday,
   getDaysInMonth,
   isDateOnOrBefore,
   isLeapYear,
@@ -23,6 +23,8 @@ export class FiveYearIndex {
   private filePathToKey = new Map<string, string>();
   private listeners = new Set<() => void>();
   private selfSavingTimers = new Map<string, number>();
+  private initialized = false;
+  private batchDepth = 0;
 
   constructor(app: App, getSettings: () => FiveYearSettings) {
     this.app = app;
@@ -80,6 +82,18 @@ export class FiveYearIndex {
     return this.selfSavingTimers.has(path);
   }
 
+  hasInitialBuildCompleted(): boolean {
+    return this.initialized;
+  }
+
+  getEntryCount(): number {
+    return this.entries.size;
+  }
+
+  isBatchOperating(): boolean {
+    return this.batchDepth > 0;
+  }
+
   async rebuild(): Promise<void> {
     const settings = this.getSettings();
     const years = getConfiguredYears(settings);
@@ -105,6 +119,7 @@ export class FiveYearIndex {
 
     this.entries = nextEntries;
     this.filePathToKey = nextFilePathToKey;
+    this.initialized = true;
     this.notify();
   }
 
@@ -171,7 +186,13 @@ export class FiveYearIndex {
 
     await this.ensureParentFolders(expectedPath);
     const years = getConfiguredYears(settings);
-    const initialContent = generateDayTemplate(month, day, years, settings.headingLevel);
+    const initialContent = generateDayTemplate(
+      month,
+      day,
+      years,
+      settings.headingLevel,
+      (y, m, d) => getLocalizedWeekday(y, m, d)
+    );
 
     this.markSelfSaving(expectedPath, 650);
     try {
@@ -193,7 +214,7 @@ export class FiveYearIndex {
     }
   }
 
-  private async ensureParentFolders(filePath: string): Promise<void> {
+  private async ensureParentFolders(filePath: string, ensuredCache?: Set<string>): Promise<void> {
     const parts = filePath.split("/");
     parts.pop(); // remove filename
     let current = "";
@@ -201,12 +222,83 @@ export class FiveYearIndex {
       if (!part) continue;
       current = current ? `${current}/${part}` : part;
       const normalized = normalizePath(current);
+      if (ensuredCache?.has(normalized)) continue;
       const existing = this.app.vault.getAbstractFileByPath(normalized);
       if (!existing) {
         await this.app.vault.createFolder(normalized);
       } else if (!(existing instanceof TFolder)) {
         throw new Error(`Expected folder at ${normalized}`);
       }
+      ensuredCache?.add(normalized);
+    }
+  }
+
+  /**
+   * Safely creates missing daily notes for all 366 calendar days (including Feb 29).
+   * Never overwrites or modifies existing files.
+   */
+  async initializeAllYearDays(
+    onProgress?: (processed: number, total: number) => void
+  ): Promise<{ created: number; skipped: number; total: number }> {
+    const settings = this.getSettings();
+    const years = getConfiguredYears(settings);
+    const total = 366;
+    let created = 0;
+    let skipped = 0;
+    let processed = 0;
+    const ensuredFolders = new Set<string>();
+
+    this.batchDepth++;
+    try {
+      for (let month = 1; month <= 12; month++) {
+        const daysInMonth = getDaysInMonth(2028, month);
+        for (let day = 1; day <= daysInMonth; day++) {
+          const expectedPath = normalizePath(
+            buildExpectedFilePath(settings.folderPath, settings.filePattern, month, day)
+          );
+          const existingAf = this.app.vault.getAbstractFileByPath(expectedPath);
+          if (existingAf) {
+            skipped++;
+          } else {
+            await this.ensureParentFolders(expectedPath, ensuredFolders);
+            const initialContent = generateDayTemplate(
+              month,
+              day,
+              years,
+              settings.headingLevel,
+              (y, m, d) => getLocalizedWeekday(y, m, d)
+            );
+            this.markSelfSaving(expectedPath, 1500);
+            const createdFile = await this.app.vault.create(expectedPath, initialContent);
+            this.markSelfSaving(createdFile.path, 1500);
+            const sections = parseSectionsFromMarkdown(initialContent, settings.headingLevel, years);
+            const key = formatMonthDayKey(month, day);
+            this.entries.set(key, {
+              key,
+              month,
+              day,
+              filePath: createdFile.path,
+              sections,
+            });
+            this.filePathToKey.set(createdFile.path, key);
+            created++;
+          }
+
+          processed++;
+          if (processed % 24 === 0 || processed === total) {
+            onProgress?.(processed, total);
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+          }
+        }
+      }
+
+      this.initialized = true;
+      if (created > 0) {
+        this.notify();
+      }
+      return { created, skipped, total };
+    } finally {
+      this.batchDepth = Math.max(0, this.batchDepth - 1);
     }
   }
 
@@ -220,7 +312,7 @@ export class FiveYearIndex {
     const settings = this.getSettings();
     const years = getConfiguredYears(settings);
     const file = await this.ensureDayFile(month, day);
-    const fallbackWeekday = getChineseWeekday(year, month, day);
+    const fallbackWeekday = getLocalizedWeekday(year, month, day);
 
     this.markSelfSaving(file.path, 650);
     let updatedMarkdown = "";

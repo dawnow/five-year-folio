@@ -8,14 +8,30 @@ export const KIERKEGAARD_QUOTE_DA =
   "netop ender med, at Livet i Timeligheden aldrig ret bliver forstaaeligt, netop fordi jeg intet Øieblik kan faae fuldelig Ro til at indtage Stillingen: baglænds.";
 
 export type EditorLocale = Locale | "zh";
+export type EditorHintContext = "desktop" | "mobile-inline" | "mobile-peek";
 
-const EDITOR_HINT_SUFFIX: Record<Locale, string> = {
-  "zh-CN": "（输入内容将会自动保存，⌘↵ / Esc 退出编辑）",
-  "zh-TW": "（輸入內容將會自動儲存，⌘↵ / Esc 退出編輯）",
-  en: " (Auto-saves as you type; press ⌘↵ / Esc to finish)",
+const EDITOR_HINT_SUFFIX: Record<EditorHintContext, Record<Locale, string>> = {
+  desktop: {
+    "zh-CN": "（输入自动保存；按 ⌘↵、Esc 或点击编辑区外退出）",
+    "zh-TW": "（輸入自動儲存；按 ⌘↵、Esc 或點擊編輯區外退出）",
+    en: " (Auto-saves as you type; press ⌘↵, Esc, or click outside to finish)",
+  },
+  "mobile-inline": {
+    "zh-CN": "（输入自动保存；点击编辑区外退出）",
+    "zh-TW": "（輸入自動儲存；點擊編輯區外退出）",
+    en: " (Auto-saves as you type; tap outside to finish)",
+  },
+  "mobile-peek": {
+    "zh-CN": "（输入自动保存；点击卡片外区域或右上角 × 退出）",
+    "zh-TW": "（輸入自動儲存；點擊卡片外區域或右上角 × 退出）",
+    en: " (Auto-saves as you type; tap outside or × to close)",
+  },
 };
 
-export function getEditorPlaceholder(locale: EditorLocale = "zh-CN"): string {
+export function getEditorPlaceholder(
+  locale: EditorLocale = "zh-CN",
+  context: EditorHintContext = "desktop"
+): string {
   const normalized: Locale = locale === "zh" ? "zh-CN" : locale;
-  return `${KIERKEGAARD_QUOTE_DA}${EDITOR_HINT_SUFFIX[normalized]}`;
+  return `${KIERKEGAARD_QUOTE_DA}${EDITOR_HINT_SUFFIX[context][normalized]}`;
 }

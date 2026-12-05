@@ -1,10 +1,11 @@
-import { App, Component, MarkdownRenderer, Notice, Platform, setIcon } from "obsidian";
+import { App, Notice, Platform, TFile, setIcon } from "obsidian";
 import { getEditorPlaceholder } from "../../constants";
 import { formatMonthDay, getActiveLocale, getLocalizedWeekday, t } from "../../i18n";
 import { FiveYearIndex } from "../../index/FiveYearIndex";
 import { getCharCountLevel } from "../../parser/dateUtils";
 import { computeContentMetrics } from "../../parser/sectionParser";
 import { DayEntry, OriginRect } from "../../types";
+import { EmbeddedSectionEditor } from "./EmbeddedMarkdownEditor";
 import { getSectionHeatLevel, getYearRelationBadge, getYearSlotIndex } from "./yearVisuals";
 
 export interface PopoverOpenOptions {
@@ -58,33 +59,58 @@ export class CellEditorPopover {
   private options: PopoverOpenOptions;
   private backdropEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
-  private renderComponent: Component | null = null;
   private activeYear: number;
-  private previewMode = false;
+  private sourceMode = false;
   private draftContent = "";
   private lastSavedContent = "";
   private hadAnySave = false;
-  private isComposing = false;
   private debounceTimer: number | null = null;
   private activeSavePromise: Promise<void> | null = null;
   private isClosing = false;
   private isClosed = false;
 
   private headerEl: HTMLElement | null = null;
-  private textareaEl: HTMLTextAreaElement | null = null;
+  private editor: EmbeddedSectionEditor | null = null;
   private bodyEl: HTMLElement | null = null;
   private footerEl: HTMLElement | null = null;
   private statusEl: HTMLElement | null = null;
   private pillsContainerEl: HTMLElement | null = null;
   private toggleModeBtn: HTMLButtonElement | null = null;
+  private outsideTimer: number | null = null;
+
+  private isVisibleSuggestionOpen(): boolean {
+    const nodes = document.body.querySelectorAll(".suggestion-container");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (
+        el instanceof HTMLElement &&
+        el.getClientRects().length > 0 &&
+        window.getComputedStyle(el).display !== "none"
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   private handleWindowKeyDown = (evt: KeyboardEvent): void => {
     if (this.isClosed || this.isClosing || evt.isComposing) return;
+    if (this.isVisibleSuggestionOpen()) return;
     if (evt.key === "Escape" || ((evt.metaKey || evt.ctrlKey) && evt.key === "Enter")) {
       evt.preventDefault();
       evt.stopImmediatePropagation();
       void this.commitAndClose();
     }
+  };
+
+  private handleOutsidePointerDown = (evt: PointerEvent): void => {
+    if (this.isClosed || this.isClosing || !this.rootEl) return;
+    const target = evt.target as HTMLElement | null;
+    if (!target) return;
+    if (this.rootEl.contains(target)) return;
+    if (target.closest(".suggestion-container, .prompt, .menu")) return;
+    evt.preventDefault();
+    void this.commitAndClose();
   };
 
   constructor(app: App, index: FiveYearIndex, options: PopoverOpenOptions) {
@@ -104,12 +130,6 @@ export class CellEditorPopover {
           ? "fyc-peek-backdrop is-no-blur"
           : "fyc-peek-backdrop",
     });
-    backdrop.addEventListener("pointerdown", (evt) => {
-      if (evt.target === backdrop) {
-        evt.preventDefault();
-        void this.commitAndClose();
-      }
-    });
     this.backdropEl = backdrop;
 
     const card = backdrop.createDiv({ cls: "fyc-popover fyc-peek-card" });
@@ -125,9 +145,11 @@ export class CellEditorPopover {
     this.loadYearState(this.activeYear);
     this.playOpenAnimation();
 
-    window.setTimeout(() => {
+    this.outsideTimer = window.setTimeout(() => {
+      this.outsideTimer = null;
       if (!this.isClosed && !this.isClosing) {
         window.addEventListener("keydown", this.handleWindowKeyDown, true);
+        document.addEventListener("pointerdown", this.handleOutsidePointerDown, true);
       }
     }, 0);
   }
@@ -348,6 +370,17 @@ export class CellEditorPopover {
     await Promise.all(anims).catch(() => undefined);
   }
 
+  private updateSourceToggleButton(): void {
+    if (!this.toggleModeBtn) return;
+    const strings = t();
+    this.toggleModeBtn.toggleClass("is-active", this.sourceMode);
+    this.toggleModeBtn.setAttr("aria-pressed", String(this.sourceMode));
+    this.toggleModeBtn.setAttr(
+      "title",
+      this.sourceMode ? strings.toggleLivePreviewTitle : strings.toggleSourceModeTitle
+    );
+  }
+
   private renderShell(): void {
     if (!this.rootEl) return;
     const strings = t();
@@ -365,14 +398,14 @@ export class CellEditorPopover {
     const actions = header.createDiv({ cls: "fyc-popover-header-actions" });
 
     const toggleBtn = actions.createEl("button", {
-      cls: "fyc-icon-btn",
-      attr: { type: "button", title: strings.togglePreviewTitle },
+      cls: "fyc-icon-btn fyc-source-toggle-btn",
+      attr: { type: "button", title: strings.toggleSourceModeTitle, "aria-pressed": "false" },
     });
-    setIcon(toggleBtn, "eye");
+    setIcon(toggleBtn, "code-2");
     toggleBtn.addEventListener("click", () => {
-      this.previewMode = !this.previewMode;
-      this.renderBody();
-      this.updateFooterStatus();
+      this.sourceMode = !this.sourceMode;
+      this.updateSourceToggleButton();
+      this.editor?.setSourceMode(this.sourceMode);
     });
     this.toggleModeBtn = toggleBtn;
 
@@ -384,6 +417,9 @@ export class CellEditorPopover {
     openFileBtn.addEventListener("click", async () => {
       if (this.isClosing) return;
       this.clearDebounce();
+      if (this.editor) {
+        this.draftContent = this.editor.getValue();
+      }
       await this.commitCurrentIfDirty(true);
       const targetYear = this.activeYear;
       const shouldRefresh = this.hadAnySave;
@@ -409,7 +445,10 @@ export class CellEditorPopover {
     const footer = root.createDiv({ cls: "fyc-popover-footer" });
     this.footerEl = footer;
     this.statusEl = footer.createSpan({ cls: "fyc-popover-status" });
-    footer.createSpan({ cls: "fyc-popover-hint", text: strings.popoverFooterHint });
+    footer.createSpan({
+      cls: "fyc-popover-hint",
+      text: Platform.isMobile ? strings.popoverFooterHintMobile : strings.popoverFooterHint,
+    });
   }
 
   private renderYearPills(): void {
@@ -463,11 +502,17 @@ export class CellEditorPopover {
     const section = entry?.sections.get(year);
     this.lastSavedContent = section?.content ?? "";
     this.draftContent = this.lastSavedContent;
-    this.previewMode = false;
 
     this.renderYearPills();
     this.renderBody();
     this.updateFooterStatus();
+  }
+
+  private disposeBodyEditor(): void {
+    if (this.editor) {
+      this.editor.destroy();
+      this.editor = null;
+    }
   }
 
   private renderBody(): void {
@@ -475,20 +520,10 @@ export class CellEditorPopover {
     const strings = t();
     const locale = getActiveLocale();
     const body = this.bodyEl;
+
+    this.disposeBodyEditor();
     body.empty();
-
-    if (this.renderComponent) {
-      this.renderComponent.unload();
-      this.renderComponent = null;
-    }
-
-    if (this.toggleModeBtn) {
-      setIcon(this.toggleModeBtn, this.previewMode ? "pencil" : "eye");
-      this.toggleModeBtn.setAttr(
-        "title",
-        this.previewMode ? strings.toggleEditTitle : strings.togglePreviewTitle
-      );
-    }
+    this.updateSourceToggleButton();
 
     const entry = this.getEntry();
     const section = entry?.sections.get(this.activeYear);
@@ -507,64 +542,44 @@ export class CellEditorPopover {
       });
     }
 
-    if (this.previewMode) {
-      const previewEl = body.createDiv({ cls: "fyc-popover-preview markdown-rendered" });
-      if (this.draftContent.trim()) {
-        this.renderComponent = new Component();
-        this.renderComponent.load();
-        void MarkdownRenderer.render(
-          this.app,
-          this.draftContent,
-          previewEl,
-          entry?.filePath ?? "",
-          this.renderComponent
-        );
-      } else {
-        previewEl.createDiv({ cls: "fyc-empty-hint", text: strings.previewEmptyHint });
-      }
-      this.textareaEl = null;
-    } else {
-      const textarea = body.createEl("textarea", {
-        cls: "fyc-popover-textarea",
-        attr: {
-          placeholder: getEditorPlaceholder(locale),
-          rows: "8",
-        },
-      });
-      textarea.value = this.draftContent;
-      this.textareaEl = textarea;
+    const entryAf = entry?.filePath ? this.app.vault.getAbstractFileByPath(entry.filePath) : null;
+    const entryFile = entryAf instanceof TFile ? entryAf : null;
 
-      textarea.addEventListener("compositionstart", () => {
-        this.isComposing = true;
-        this.clearDebounce();
-      });
-
-      textarea.addEventListener("compositionend", () => {
-        this.isComposing = false;
-        this.draftContent = textarea.value;
-        this.updateFooterStatus(strings.stateEditing);
-        this.scheduleAutoSave();
-      });
-
-      textarea.addEventListener("input", () => {
-        this.draftContent = textarea.value;
-        if (!this.isComposing) {
+    const editorHost = body.createDiv({ cls: "fyc-popover-editor-wrap" });
+    const embeddedEditor = new EmbeddedSectionEditor({
+      app: this.app,
+      containerEl: editorHost,
+      file: entryFile,
+      value: this.draftContent,
+      placeholder: getEditorPlaceholder(locale, Platform.isMobile ? "mobile-peek" : "desktop"),
+      sourceMode: this.sourceMode,
+      minHeightPx: 220,
+      onChange: (value, composing) => {
+        this.draftContent = value;
+        if (!composing) {
           this.updateFooterStatus(strings.stateEditing);
           this.scheduleAutoSave();
         }
-      });
+      },
+      onCompositionEnd: (value) => {
+        this.draftContent = value;
+        this.updateFooterStatus(strings.stateEditing);
+        this.scheduleAutoSave();
+      },
+      onSubmitOrEscape: () => {
+        void this.commitAndClose();
+      },
+    });
+    this.editor = embeddedEditor;
 
-      if (Platform.isMobile) {
-        textarea.focus({ preventScroll: true });
-      } else {
-        window.requestAnimationFrame(() => {
-          if (!this.isClosed && !this.isClosing && this.textareaEl === textarea) {
-            textarea.focus({ preventScroll: true });
-            const len = textarea.value.length;
-            textarea.setSelectionRange(len, len);
-          }
-        });
-      }
+    if (Platform.isMobile) {
+      embeddedEditor.focus(true);
+    } else {
+      window.requestAnimationFrame(() => {
+        if (!this.isClosed && !this.isClosing && this.editor === embeddedEditor) {
+          embeddedEditor.focus(true);
+        }
+      });
     }
 
     // Show sibling years that already have content as quick context while writing
@@ -613,6 +628,9 @@ export class CellEditorPopover {
     if (this.activeSavePromise) {
       await this.activeSavePromise;
     }
+    if (this.editor && !this.isClosing) {
+      this.draftContent = this.editor.getValue();
+    }
     if (!this.isDirty()) return;
 
     const strings = t();
@@ -625,6 +643,13 @@ export class CellEditorPopover {
       .then(() => {
         this.lastSavedContent = snapshot;
         this.hadAnySave = true;
+        const latestEntry = this.getEntry();
+        if (latestEntry?.filePath && this.editor) {
+          const af = this.app.vault.getAbstractFileByPath(latestEntry.filePath);
+          if (af instanceof TFile) {
+            this.editor.setFile(af);
+          }
+        }
         this.options.onSaved?.();
         if (!this.isClosed && !this.isClosing) {
           this.renderYearPills();
@@ -654,7 +679,15 @@ export class CellEditorPopover {
     if (this.isClosed || this.isClosing) return;
     this.isClosing = true;
     this.clearDebounce();
+    if (this.outsideTimer !== null) {
+      window.clearTimeout(this.outsideTimer);
+      this.outsideTimer = null;
+    }
     window.removeEventListener("keydown", this.handleWindowKeyDown, true);
+    document.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
+    if (this.editor) {
+      this.draftContent = this.editor.getValue();
+    }
 
     await Promise.all([this.commitCurrentIfDirty(true), this.playCloseAnimation()]);
 
@@ -670,11 +703,13 @@ export class CellEditorPopover {
     if (this.isClosed) return;
     this.isClosed = true;
     this.clearDebounce();
-    window.removeEventListener("keydown", this.handleWindowKeyDown, true);
-    if (this.renderComponent) {
-      this.renderComponent.unload();
-      this.renderComponent = null;
+    if (this.outsideTimer !== null) {
+      window.clearTimeout(this.outsideTimer);
+      this.outsideTimer = null;
     }
+    window.removeEventListener("keydown", this.handleWindowKeyDown, true);
+    document.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
+    this.disposeBodyEditor();
     if (this.backdropEl) {
       this.backdropEl.remove();
       this.backdropEl = null;

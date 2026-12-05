@@ -1,0 +1,77 @@
+# Changelog
+
+All notable changes to **Five-Year Folio** will be documented in this file.
+
+[English](#english) · [简体中文](#简体中文)
+
+---
+
+## English
+
+### [0.2.0] - 2026-12-05
+
+#### Added
+- **Embedded native CodeMirror 6 Live Preview editor**: Both Compact 5-year cards and the Large Arc-Peek modal now edit directly in Obsidian's native Live Preview editor; Large Peek cards also include a Source mode toggle (`code-2`) in the header.
+- **Full keyboard navigation**: When not actively typing or inside a modal/overlay, navigate seamlessly with `←` / `→` (previous/next day across month boundaries), `↑` / `↓` (previous/next week), `Enter` (edit the focus year card in Compact view or open Arc-Peek in Large view), and `T` (jump to today).
+- **Zero-prerequisite 366-day initializer & onboarding**: Added an empty-vault onboarding banner and a safe **Generate 366 days** modal in settings that creates missing daily blank notes (including Feb 29) without ever overwriting existing entries.
+- **Locale-aware year headings**: Newly created daily notes automatically use the localized weekday (`## 2026 Wed`, `## 2026 周三`, or `## 2026 週三`) while leaving existing headings untouched.
+- **Standalone year dropdown, toolbar settings shortcut & native hotkey entry**:
+  - Added a standalone year selector to the left of `< Month >` in the toolbar;
+  - Added a settings gear button at the far right of the toolbar;
+  - Added an **Open Five-Year Folio hotkey** row under Startup & sync in settings (following Obsidian Community Plugin Guidelines with no hardcoded default hotkey): displays current bindings, recommends `⌘ ⇧ Y` (`Ctrl + Shift + Y`), and jumps straight to Obsidian's native Hotkeys panel filtered to Five-Year Folio.
+- **Double-click / double-tap to return to today**: Double-clicking or double-tapping the toolbar month label or the 5-year card header's month-day title jumps immediately back to today.
+
+#### Changed
+- **Unified open-note icon across views**: Replaced the text button in Compact 5-year cards' header with the same `external-link` icon-only button used in Large Month Grid and Arc-Peek modal.
+- **Unified click/tap outside to auto-save & exit**: Clicking outside an active editor card on desktop—or tapping outside on mobile (with a `< 10px` / `< 450ms` tap gesture guard and passthrough for `.mobile-toolbar` and suggestion popups)—auto-saves and exits editing cleanly. Removed the redundant mobile "Done" button and updated editor hints accordingly.
+- **Hover / tap heatmap legend tooltip**: Replaced the persistent `Less ■■■■ More` swatches in the Compact footer with a floating tooltip anchored above the bottom-right year indicator legend on hover, focus, or mobile tap.
+- **Updated documentation & tests**: Updated trilingual READMEs (`README.md`, `README.zh-CN.md`, `README.zh-TW.md`) and expanded unit tests covering i18n strings, prompts, and parser utilities.
+
+#### Removed
+- **Removed Month / Week / Day granularity switching**: Streamlined desktop, iPad, and mobile to two pure month-calendar views (Large Month Grid and Compact Month Grid + 5-Year Cards), removing toolbar granularity toggles, the `compactGranularity` setting, and unused Week/Day components and styles.
+
+#### Fixed
+- **Restored Live Preview placeholders & fixed iOS overflow**: Fixed native embedded editor extensions being dropped during `updateOptions()`, rendered the Kierkegaard quote + editing hint via a dedicated DOM placeholder overlay, decoupled placeholder typography from mobile input zoom rules (`0.82rem`), and clipped the overlay cleanly (`bottom: 0; overflow: hidden`) so it never bleeds into neighboring cards on iOS.
+- **Fixed Markdown & third-party plugin hotkeys inside embedded editors**: Fixed `activeEditor` focus sync and declared `"source"` mode so built-in Markdown hotkeys (`⌘B`, etc.) and third-party plugin commands (such as PanGu) work reliably inside both Live Preview and Source mode.
+- **Fixed blank space above text when editing on mobile**: Raised CSS specificity over Obsidian mobile `.markdown-source-view.mod-cm6` document margins (`--file-margins: 0px`), hid page-level header placeholders, and prevented double nested scrolling inside inline cards.
+- **Fixed mobile right-edge overflow & heatmap tooltip clipping**: Prevented horizontal overflow on narrow screens and dynamically clamped the Compact footer heatmap tooltip within container and viewport bounds.
+
+### [0.1.0] - 2026-12-02
+
+- Initial MVP release of **Five-Year Folio**: responsive 3-tier layout (`Large Month Grid`, `Compact Split`, `Compact Stacked`), Morandi 5-year palette with 4-tier heat shading and LED dots, missing-day tracking, buttonless IME-safe auto-save with lossless `vault.process` write-back, and trilingual UI (`zh-CN`, `zh-TW`, `en`).
+
+---
+
+## 简体中文
+
+### [0.2.0] - 2026-12-05
+
+#### 新增（Added）
+- **原生嵌入式 Markdown 实时预览编辑器**：紧凑视图 5 年卡片与大格视图 Arc-Peek 编辑弹窗全面接入 Obsidian 原生 CodeMirror 6 编辑器，默认启用**实时预览**；大格 Peek 弹窗右上角支持一键切换**源码模式**。
+- **全键盘导航与快捷操作**：在非文本输入、无弹窗状态下，桌面端支持 `←` / `→` 跨日切换（自动跨月并联动右侧卡片）、`↑` / `↓` 跨周切换、`Enter` 直接进入焦点年份编辑（大格打开 Peek）、`T` 键一键回到今天。
+- **零前置依赖上手与 366 天安全初始化**：新增空仓库首次引导横幅与设置页「一键生成全年 366 天空白日记」弹窗（含闰日），仅补建缺失日期，绝不覆盖已有内容。
+- **新建日记星期标题跟随界面语言**：按当前界面语言自动生成 `## 2026 Wed` / `## 2026 周三` / `## 2026 週三` 标题，既有文件标题保持无损保留。
+- **独立年份下拉、工具栏设置直达与原生快捷键入口**：
+  - 工具栏月份切换器左侧新增独立年份下拉菜单；
+  - 工具栏最右侧新增齿轮图标按钮直达插件设置页；
+  - 设置页「启动与联动」中新增**打开五年日记板快捷键**入口（遵循 Obsidian 社区规范不硬编码默认热键）：展示当前绑定、提示推荐组合键 `⌘ ⇧ Y`（Windows/Linux 为 `Ctrl + Shift + Y`），并一键跳转原生快捷键面板自动过滤本插件命令。
+- **双击快速回到今天**：双击（移动端双触）工具栏月份标题或 5 年卡片顶部「月日」标题，快速定位并聚焦回到今天。
+
+#### 优化（Changed）
+- **全视图统一「打开笔记」图标**：将紧凑视图右侧卡片头部的文字按钮统一为与大格视图、Peek 弹窗一致的 `external-link` 纯图标按钮。
+- **全端统一「点击编辑区外自动保存并退出」**：桌面端点击卡片外、移动端轻点卡片外（通过 `< 10px` / `< 450ms` Tap 手势防滑屏误触，同时放行移动端键盘工具栏与补全浮层）即可无感保存并退出编辑；同步移除移动端卡片右上角冗余的「完成」按钮。
+- **紧凑月历字数热力图例改为气泡提示**：隐藏页脚常驻色块条，改为鼠标悬停、键盘聚焦或移动端轻触右下角年份圆点图例时，在上方弹出对应年份的字数深浅说明与分档阈值卡片。
+- **文档与测试同步**：更新简/繁/英三语 README 说明，补充多语言文案、编辑器提示语及核心工具函数单元测试。
+
+#### 精简（Removed）
+- **全局移除「月 / 周 / 天」粒度切换**：桌面端、iPad 与移动端统一保留「大格月历」与「紧凑看板」两套纯净月历视图，移除工具栏粒度切换按钮、设置项 `compactGranularity` 及对应冗余组件与样式。
+
+#### 修复（Fixed）
+- **修复实时预览占位提示丢失与 iOS 溢出边框问题**：修复原生嵌入编辑器在 `updateOptions()` 时扩展丢失的缺陷，改为轻量 DOM 占位层渲染克尔凯郭尔名言与操作提示；在样式上把占位层与移动端防放大规则解耦并增加边界裁剪，避免 iOS 端提示语溢出到下一张卡片。
+- **修复编辑框内 Markdown 及第三方插件快捷键失效问题**：完善嵌入编辑器 `activeEditor` 焦点同步及 `"source"` 编辑模式声明，恢复 `⌘B` 等内置 Markdown 快捷键及 PanGu 等第三方编辑器插件热键。
+- **修复移动端编辑态顶部大块留白问题**：提高嵌入式 `.markdown-source-view.mod-cm6` 样式优先级，清零移动端默认整页文档边距（`--file-margins`）、隐藏页级标题占位并取消内联编辑嵌套滚动。
+- **修复移动端右边界溢出与热力气泡裁剪问题**：消除窄屏横向溢出，并为紧凑月历页脚热力提示气泡增加基于容器与视口左右边界的动态位置钳制。
+
+### [0.1.0] - 2026-12-02
+
+- **Five-Year Folio** 首个 MVP 版本发布：支持响应式三档看板（大格月历 / 紧凑分栏 / 紧凑堆叠）、莫兰迪五年专属配色与四级热力深浅点阵、待补写日期倒序追踪、`500ms` IME 安全防抖无损写回，以及简/繁/英三语界面。

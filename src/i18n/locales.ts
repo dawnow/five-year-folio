@@ -16,9 +16,6 @@ export interface Strings {
   layoutCompactTitle: string;
   layoutLargeTitle: string;
 
-  granMonth: string;
-  granWeek: string;
-  granDay: string;
   filterAll: string;
   filterFilled: string;
   densityFocused: string;
@@ -29,6 +26,8 @@ export interface Strings {
   today: string;
   yearMenuTriggerTitle: string;
   yearMenuItem: (year: number) => string;
+  openSettingsTitle: string;
+  doubleClickTodayTitle: string;
 
   badgeThisYear: string;
   badgeLastYear: string;
@@ -51,6 +50,8 @@ export interface Strings {
   missingDaysTitleLarge: string;
   missingDotTitle: (year: number) => string;
   heatLegendTitle: (year: number, t1: number, t2: number, t3: number) => string;
+  heatTooltipTitle: (year: number) => string;
+  heatTooltipRange: (t1: number, t2: number, t3: number) => string;
   heatLess: string;
   heatMore: string;
   leapDayPillCompact: string;
@@ -59,8 +60,6 @@ export interface Strings {
   largeEmptyFocusPrompt: string;
 
   openDayNoteTitle: string;
-  openNote: string;
-  createNote: string;
   yearsFilledProgress: (filled: number, total: number) => string;
   yearJumpHint: (year: number) => string;
   charCount: (chars: number) => string;
@@ -72,20 +71,19 @@ export interface Strings {
   stateEditing: string;
   stateSaveFailed: string;
   noticeSaveFailed: string;
-  btnDone: string;
   showAllYears: (total: number) => string;
 
   popoverAriaLabel: (monthDay: string) => string;
-  togglePreviewTitle: string;
-  toggleEditTitle: string;
+  toggleSourceModeTitle: string;
+  toggleLivePreviewTitle: string;
   openHeadingTitle: string;
   closeTitle: string;
   popoverFooterHint: string;
+  popoverFooterHintMobile: string;
   previewEmptyHint: string;
   otherYearsRefTitle: string;
   noticePopoverSaveFailed: string;
 
-  weekEmptyHint: (year: number) => string;
   imagePlaceholder: string;
 
   settingsTitle: string;
@@ -116,11 +114,6 @@ export interface Strings {
   layoutOptAuto: string;
   layoutOptCompact: string;
   layoutOptLarge: string;
-  settingGranularityName: string;
-  settingGranularityDesc: string;
-  granOptMonth: string;
-  granOptWeek: string;
-  granOptDay: string;
   settingYearFilterName: string;
   settingYearFilterDesc: string;
   filterOptAll: string;
@@ -144,6 +137,32 @@ export interface Strings {
   startupOptTodayNote: string;
   settingStatusBarName: string;
   settingStatusBarDesc: string;
+  settingHotkeyName: string;
+  settingHotkeyDesc: (recommended: string) => string;
+  settingHotkeyUnset: string;
+  settingHotkeyBtn: string;
+
+  settingInitAllName: string;
+  settingInitAllDesc: string;
+  settingInitAllBtn: string;
+
+  initModalTitle: string;
+  initModalFolder: string;
+  initModalPattern: string;
+  initModalYears: string;
+  initModalSafeNote: string;
+  initModalCancel: string;
+  initModalConfirm: string;
+  initModalRunning: (done: number, total: number) => string;
+  initModalDoneNotice: (created: number, skipped: number) => string;
+  initModalErrorNotice: string;
+  vaultRootLabel: string;
+
+  onboardingTitle: string;
+  onboardingDesc: (folder: string) => string;
+  onboardingInitBtn: string;
+  onboardingSettingsBtn: string;
+  onboardingDismissTitle: string;
 }
 
 export const zhCN: Strings = {
@@ -164,9 +183,6 @@ export const zhCN: Strings = {
   layoutCompactTitle: "紧凑月历 + 侧边5年卡片",
   layoutLargeTitle: "大格子月历 + 浮层编辑",
 
-  granMonth: "月",
-  granWeek: "周",
-  granDay: "天",
   filterAll: "5年",
   filterFilled: "已写",
   densityFocused: "聚焦",
@@ -177,6 +193,8 @@ export const zhCN: Strings = {
   today: "今天",
   yearMenuTriggerTitle: "点击快速切换五年中的任意年份",
   yearMenuItem: (year) => `${year} 年`,
+  openSettingsTitle: "打开插件设置",
+  doubleClickTodayTitle: "双击回到今天",
 
   badgeThisYear: "今年",
   badgeLastYear: "去年",
@@ -196,6 +214,8 @@ export const zhCN: Strings = {
   missingDotTitle: (year) => `${year}年这一天待补写`,
   heatLegendTitle: (year, t1, t2, t3) =>
     `按 ${year} 年字数深浅：≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
+  heatTooltipTitle: (year) => `${year} 年字数深浅`,
+  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
   heatLess: "少",
   heatMore: "多",
   leapDayPillCompact: "02月29日 (闰日)",
@@ -204,8 +224,6 @@ export const zhCN: Strings = {
   largeEmptyFocusPrompt: "记点什么…",
 
   openDayNoteTitle: "在 Obsidian 编辑器中打开当日笔记",
-  openNote: "打开笔记",
-  createNote: "创建笔记",
   yearsFilledProgress: (filled, total) => `${filled}/${total} 年已记`,
   yearJumpHint: (year) => `⌘+点击打开笔记并跳转到 ## ${year}`,
   charCount: (chars) => `${chars} 字`,
@@ -217,20 +235,19 @@ export const zhCN: Strings = {
   stateEditing: "编辑中…",
   stateSaveFailed: "保存失败",
   noticeSaveFailed: "保存失败，请检查文件权限。",
-  btnDone: "完成",
   showAllYears: (total) => `显示全部 ${total} 年`,
 
   popoverAriaLabel: (monthDay) => `${monthDay} 编辑卡片`,
-  togglePreviewTitle: "预览 Markdown",
-  toggleEditTitle: "切换回编辑",
+  toggleSourceModeTitle: "切换源码模式",
+  toggleLivePreviewTitle: "切换实时预览",
   openHeadingTitle: "在笔记中打开该年份标题",
   closeTitle: "关闭 (Esc)",
-  popoverFooterHint: "自动保存 · ⌘↵ / Esc 关闭",
+  popoverFooterHint: "自动保存 · ⌘↵ / Esc / 点击卡片外关闭",
+  popoverFooterHintMobile: "自动保存 · 点击卡片外或 × 关闭",
   previewEmptyHint: "这一天暂无内容，点击右上角铅笔开始记录。",
   otherYearsRefTitle: "同日其他年份回顾",
   noticePopoverSaveFailed: "保存五年日记失败，请检查文件权限。",
 
-  weekEmptyHint: (year) => `暂无记录 · 点击查看或写下 ${year}`,
   imagePlaceholder: "[图片]",
 
   settingsTitle: "五年日记板设置",
@@ -253,7 +270,7 @@ export const zhCN: Strings = {
   langZhTW: "繁體中文",
   langEn: "English",
   settingWeekStartsOnName: "每周起始日",
-  settingWeekStartsOnDesc: "设置月历和周视图的第一列是周一还是周日。",
+  settingWeekStartsOnDesc: "设置月历的第一列是周一还是周日。",
   weekdayMonday: "周一",
   weekdaySunday: "周日",
   settingLayoutModeName: "默认布局模式",
@@ -261,13 +278,8 @@ export const zhCN: Strings = {
   layoutOptAuto: "自动响应窗口宽度",
   layoutOptCompact: "紧凑月历 + 5 年卡片",
   layoutOptLarge: "大格子月历",
-  settingGranularityName: "紧凑模式默认粒度",
-  settingGranularityDesc: "紧凑模式下默认展示的时间粒度。",
-  granOptMonth: "月历",
-  granOptWeek: "周视图",
-  granOptDay: "单日视图",
   settingYearFilterName: "年份卡片过滤默认项",
-  settingYearFilterDesc: "侧边 5 年卡片与天视图默认展示哪些年份。",
+  settingYearFilterDesc: "侧边 5 年卡片默认展示哪些年份。",
   filterOptAll: "全部年份",
   filterOptFilled: "仅已写年份",
   settingLargeDensityName: "大格子显示密度",
@@ -289,6 +301,36 @@ export const zhCN: Strings = {
   startupOptTodayNote: "自动打开今日日记并定位当年标题",
   settingStatusBarName: "状态栏快捷入口",
   settingStatusBarDesc: "在右下角状态栏显示「五年日记板」快捷按钮，隐藏左侧 Ribbon 时也能一键打开。",
+  settingHotkeyName: "打开五年日记板快捷键",
+  settingHotkeyDesc: (recommended) =>
+    `在 Obsidian 原生快捷键设置中为本插件绑定全局组合键（推荐 ${recommended}），避免与其他插件冲突。`,
+  settingHotkeyUnset: "未设置",
+  settingHotkeyBtn: "自定义快捷键",
+
+  settingInitAllName: "初始化全年 366 天空白日记",
+  settingInitAllDesc:
+    "点击任意日期写字时会自动按需创建文件（无需 Templater）；如需像实体手账一样预先建好全年 366 天空白模板，可点此一键补建，绝不覆盖已有内容。",
+  settingInitAllBtn: "一键生成 366 天",
+
+  initModalTitle: "初始化全年 366 天空白日记",
+  initModalFolder: "目标文件夹",
+  initModalPattern: "文件命名格式",
+  initModalYears: "年份跨度",
+  initModalSafeNote: "仅补建尚不存在的空白文件；已有的日记会被安全跳过，绝不覆盖或修改任何内容。",
+  initModalCancel: "取消",
+  initModalConfirm: "开始生成",
+  initModalRunning: (done, total) => `正在生成… ${done} / ${total}`,
+  initModalDoneNotice: (created, skipped) =>
+    `初始化完成：新建 ${created} 篇空白日记，跳过 ${skipped} 篇已有文件。`,
+  initModalErrorNotice: "生成空白日记失败，请检查文件夹路径与权限。",
+  vaultRootLabel: "仓库根目录",
+
+  onboardingTitle: "欢迎使用五年日记板",
+  onboardingDesc: (folder) =>
+    `当前目录「${folder}」中还没有五年日记。你可以直接点击任意日期开始书写（插件会自动建目录和文件，无需 Templater），或一键生成全年 366 天模板。`,
+  onboardingInitBtn: "一键生成 366 天",
+  onboardingSettingsBtn: "前往设置",
+  onboardingDismissTitle: "关闭引导",
 };
 
 export const zhTW: Strings = {
@@ -309,9 +351,6 @@ export const zhTW: Strings = {
   layoutCompactTitle: "緊湊月曆 + 側邊5年卡片",
   layoutLargeTitle: "大格子月曆 + 浮層編輯",
 
-  granMonth: "月",
-  granWeek: "週",
-  granDay: "日",
   filterAll: "5年",
   filterFilled: "已寫",
   densityFocused: "聚焦",
@@ -322,6 +361,8 @@ export const zhTW: Strings = {
   today: "今天",
   yearMenuTriggerTitle: "點擊快速切換五年中的任意年份",
   yearMenuItem: (year) => `${year} 年`,
+  openSettingsTitle: "開啟外掛設定",
+  doubleClickTodayTitle: "雙擊回到今天",
 
   badgeThisYear: "今年",
   badgeLastYear: "去年",
@@ -341,6 +382,8 @@ export const zhTW: Strings = {
   missingDotTitle: (year) => `${year}年這一天待補寫`,
   heatLegendTitle: (year, t1, t2, t3) =>
     `按 ${year} 年字數深淺：≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
+  heatTooltipTitle: (year) => `${year} 年字數深淺`,
+  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
   heatLess: "少",
   heatMore: "多",
   leapDayPillCompact: "02月29日 (閏日)",
@@ -349,8 +392,6 @@ export const zhTW: Strings = {
   largeEmptyFocusPrompt: "記點什麼…",
 
   openDayNoteTitle: "在 Obsidian 編輯器中開啟當日筆記",
-  openNote: "開啟筆記",
-  createNote: "建立筆記",
   yearsFilledProgress: (filled, total) => `${filled}/${total} 年已記`,
   yearJumpHint: (year) => `⌘+點擊開啟筆記並跳轉到 ## ${year}`,
   charCount: (chars) => `${chars} 字`,
@@ -362,20 +403,19 @@ export const zhTW: Strings = {
   stateEditing: "編輯中…",
   stateSaveFailed: "儲存失敗",
   noticeSaveFailed: "儲存失敗，請檢查檔案權限。",
-  btnDone: "完成",
   showAllYears: (total) => `顯示全部 ${total} 年`,
 
   popoverAriaLabel: (monthDay) => `${monthDay} 編輯卡片`,
-  togglePreviewTitle: "預覽 Markdown",
-  toggleEditTitle: "切換回編輯",
+  toggleSourceModeTitle: "切換原始碼模式",
+  toggleLivePreviewTitle: "切換即時預覽",
   openHeadingTitle: "在筆記中開啟該年份標題",
   closeTitle: "關閉 (Esc)",
-  popoverFooterHint: "自動儲存 · ⌘↵ / Esc 關閉",
+  popoverFooterHint: "自動儲存 · ⌘↵ / Esc / 點擊卡片外關閉",
+  popoverFooterHintMobile: "自動儲存 · 點擊卡片外或 × 關閉",
   previewEmptyHint: "這一天暫無內容，點擊右上角鉛筆開始記錄。",
   otherYearsRefTitle: "同日其他年份回顧",
   noticePopoverSaveFailed: "儲存五年日記失敗，請檢查檔案權限。",
 
-  weekEmptyHint: (year) => `暫無記錄 · 點擊檢視或寫下 ${year}`,
   imagePlaceholder: "[圖片]",
 
   settingsTitle: "五年日記板設定",
@@ -398,7 +438,7 @@ export const zhTW: Strings = {
   langZhTW: "繁體中文",
   langEn: "English",
   settingWeekStartsOnName: "每週起始日",
-  settingWeekStartsOnDesc: "設定月曆和週檢視的第一欄是週一還是週日。",
+  settingWeekStartsOnDesc: "設定月曆的第一欄是週一還是週日。",
   weekdayMonday: "週一",
   weekdaySunday: "週日",
   settingLayoutModeName: "預設版面模式",
@@ -406,13 +446,8 @@ export const zhTW: Strings = {
   layoutOptAuto: "自動回應視窗寬度",
   layoutOptCompact: "緊湊月曆 + 5 年卡片",
   layoutOptLarge: "大格子月曆",
-  settingGranularityName: "緊湊模式預設粒度",
-  settingGranularityDesc: "緊湊模式下預設顯示的時間粒度。",
-  granOptMonth: "月曆",
-  granOptWeek: "週檢視",
-  granOptDay: "單日檢視",
   settingYearFilterName: "年份卡片過濾預設項",
-  settingYearFilterDesc: "側邊 5 年卡片與單日檢視預設顯示哪些年份。",
+  settingYearFilterDesc: "側邊 5 年卡片預設顯示哪些年份。",
   filterOptAll: "全部年份",
   filterOptFilled: "僅已寫年份",
   settingLargeDensityName: "大格子顯示密度",
@@ -434,6 +469,36 @@ export const zhTW: Strings = {
   startupOptTodayNote: "自動開啟今日日記並定位當年標題",
   settingStatusBarName: "狀態列快捷入口",
   settingStatusBarDesc: "在右下角狀態列顯示「五年日記板」快捷按鈕，隱藏左側 Ribbon 時也能一鍵開啟。",
+  settingHotkeyName: "開啟五年日記板快捷鍵",
+  settingHotkeyDesc: (recommended) =>
+    `在 Obsidian 原生快捷鍵設定中為本外掛綁定全域組合鍵（推薦 ${recommended}），避免與其他外掛衝突。`,
+  settingHotkeyUnset: "未設定",
+  settingHotkeyBtn: "自訂快捷鍵",
+
+  settingInitAllName: "初始化全年 366 天空白日記",
+  settingInitAllDesc:
+    "點擊任意日期寫字時會自動按需建立檔案（無需 Templater）；如需像實體手帳一樣預先建好全年 366 天空白範本，可點此一鍵補建，絕不覆蓋既有內容。",
+  settingInitAllBtn: "一鍵生成 366 天",
+
+  initModalTitle: "初始化全年 366 天空白日記",
+  initModalFolder: "目標資料夾",
+  initModalPattern: "檔案命名格式",
+  initModalYears: "年份跨度",
+  initModalSafeNote: "僅補建尚不存在的空白檔案；既有的日記會被安全跳過，絕不覆蓋或修改任何內容。",
+  initModalCancel: "取消",
+  initModalConfirm: "開始生成",
+  initModalRunning: (done, total) => `正在生成… ${done} / ${total}`,
+  initModalDoneNotice: (created, skipped) =>
+    `初始化完成：新建 ${created} 篇空白日記，跳過 ${skipped} 篇既有檔案。`,
+  initModalErrorNotice: "生成空白日記失敗，請檢查資料夾路徑與權限。",
+  vaultRootLabel: "Vault 根目錄",
+
+  onboardingTitle: "歡迎使用五年日記板",
+  onboardingDesc: (folder) =>
+    `目前目錄「${folder}」中還沒有五年日記。你可以直接點擊任意日期開始書寫（外掛會自動建目錄和檔案，無需 Templater），或一鍵生成全年 366 天範本。`,
+  onboardingInitBtn: "一鍵生成 366 天",
+  onboardingSettingsBtn: "前往設定",
+  onboardingDismissTitle: "關閉引導",
 };
 
 export const en: Strings = {
@@ -454,9 +519,6 @@ export const en: Strings = {
   layoutCompactTitle: "Compact calendar + 5-year cards",
   layoutLargeTitle: "Large month grid + Peek editor",
 
-  granMonth: "M",
-  granWeek: "W",
-  granDay: "D",
   filterAll: "5Y",
   filterFilled: "Filled",
   densityFocused: "Focus",
@@ -467,6 +529,8 @@ export const en: Strings = {
   today: "Today",
   yearMenuTriggerTitle: "Click to switch between the five years",
   yearMenuItem: (year) => String(year),
+  openSettingsTitle: "Open plugin settings",
+  doubleClickTodayTitle: "Double-click to jump to today",
 
   badgeThisYear: "Current",
   badgeLastYear: "Last yr",
@@ -486,6 +550,8 @@ export const en: Strings = {
   missingDotTitle: (year) => `Missing entry for ${year}`,
   heatLegendTitle: (year, t1, t2, t3) =>
     `${year} length tiers: ≤${t1} / ≤${t2} / ≤${t3} / >${t3} chars`,
+  heatTooltipTitle: (year) => `${year} entry length`,
+  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} chars`,
   heatLess: "Less",
   heatMore: "More",
   leapDayPillCompact: "Feb 29 (Leap)",
@@ -494,8 +560,6 @@ export const en: Strings = {
   largeEmptyFocusPrompt: "Write something…",
 
   openDayNoteTitle: "Open this day's note in Obsidian",
-  openNote: "Open note",
-  createNote: "Create note",
   yearsFilledProgress: (filled, total) => `${filled}/${total} yrs`,
   yearJumpHint: (year) => `⌘+Click to open note at ## ${year}`,
   charCount: (chars) => `${chars} chars`,
@@ -507,20 +571,19 @@ export const en: Strings = {
   stateEditing: "Editing…",
   stateSaveFailed: "Save failed",
   noticeSaveFailed: "Failed to save diary entry. Check file permissions.",
-  btnDone: "Done",
   showAllYears: (total) => `Show all ${total} years`,
 
   popoverAriaLabel: (monthDay) => `${monthDay} editor`,
-  togglePreviewTitle: "Preview Markdown",
-  toggleEditTitle: "Back to edit",
+  toggleSourceModeTitle: "Switch to Source mode",
+  toggleLivePreviewTitle: "Switch to Live Preview",
   openHeadingTitle: "Open this year heading in note",
   closeTitle: "Close (Esc)",
-  popoverFooterHint: "Auto-saves · ⌘↵ / Esc to close",
+  popoverFooterHint: "Auto-saves · ⌘↵, Esc, or click outside",
+  popoverFooterHintMobile: "Auto-saves · Tap outside or × to close",
   previewEmptyHint: "Nothing written for this day yet. Switch to edit mode to start writing.",
   otherYearsRefTitle: "Other years on this date",
   noticePopoverSaveFailed: "Failed to save five-year diary section. Check file permissions.",
 
-  weekEmptyHint: (year) => `No entries yet · Click to write for ${year}`,
   imagePlaceholder: "[Image]",
 
   settingsTitle: "Five-Year Folio settings",
@@ -543,7 +606,7 @@ export const en: Strings = {
   langZhTW: "繁體中文",
   langEn: "English",
   settingWeekStartsOnName: "Week starts on",
-  settingWeekStartsOnDesc: "Choose whether month and week views start on Monday or Sunday.",
+  settingWeekStartsOnDesc: "Choose whether month view starts on Monday or Sunday.",
   weekdayMonday: "Monday",
   weekdaySunday: "Sunday",
   settingLayoutModeName: "Default layout mode",
@@ -551,13 +614,8 @@ export const en: Strings = {
   layoutOptAuto: "Auto (responsive to width)",
   layoutOptCompact: "Compact calendar + 5-year cards",
   layoutOptLarge: "Large month grid",
-  settingGranularityName: "Default compact granularity",
-  settingGranularityDesc: "Default time granularity in compact mode.",
-  granOptMonth: "Month",
-  granOptWeek: "Week",
-  granOptDay: "Day",
   settingYearFilterName: "Default year card filter",
-  settingYearFilterDesc: "Which years to show by default in the 5-year cards panel and day view.",
+  settingYearFilterDesc: "Which years to show by default in the 5-year cards panel.",
   filterOptAll: "All years",
   filterOptFilled: "Filled years only",
   settingLargeDensityName: "Large grid density",
@@ -579,4 +637,35 @@ export const en: Strings = {
   startupOptTodayNote: "Open today's note at current year",
   settingStatusBarName: "Status bar shortcut",
   settingStatusBarDesc: "Show a Five-Year Folio shortcut in the bottom-right status bar.",
+  settingHotkeyName: "Hotkey to open Five-Year Folio",
+  settingHotkeyDesc: (recommended) =>
+    `Assign a global shortcut in Obsidian's native Hotkeys settings (recommended: ${recommended}) to avoid conflicts.`,
+  settingHotkeyUnset: "Not set",
+  settingHotkeyBtn: "Customize",
+
+  settingInitAllName: "Initialize all 366 daily notes",
+  settingInitAllDesc:
+    "Daily notes are created automatically on demand when you write (no Templater needed). Use this button if you prefer pre-generating all 366 blank files upfront — existing notes are never overwritten.",
+  settingInitAllBtn: "Generate 366 days",
+
+  initModalTitle: "Initialize all 366 daily notes",
+  initModalFolder: "Target folder",
+  initModalPattern: "File path pattern",
+  initModalYears: "Year span",
+  initModalSafeNote:
+    "Only missing daily files will be created. Any existing notes are safely skipped and never modified.",
+  initModalCancel: "Cancel",
+  initModalConfirm: "Generate notes",
+  initModalRunning: (done, total) => `Creating notes… ${done} / ${total}`,
+  initModalDoneNotice: (created, skipped) =>
+    `Initialization complete: created ${created} notes, skipped ${skipped} existing files.`,
+  initModalErrorNotice: "Failed to initialize daily notes. Please check the folder path and permissions.",
+  vaultRootLabel: "Vault root",
+
+  onboardingTitle: "Welcome to Five-Year Folio",
+  onboardingDesc: (folder) =>
+    `No five-year diary notes were found in "${folder}" yet. Click any date to start writing right away (files are created on demand, no Templater needed), or generate all 366 daily templates upfront.`,
+  onboardingInitBtn: "Generate 366 days",
+  onboardingSettingsBtn: "Open settings",
+  onboardingDismissTitle: "Dismiss guide",
 };
