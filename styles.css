@@ -812,6 +812,10 @@
   transition: opacity 140ms ease, transform 140ms ease;
 }
 
+.fyc-heat-tooltip.is-positioned {
+  right: auto;
+}
+
 .fyc-year-legend-wrap:hover .fyc-heat-tooltip,
 .fyc-year-legend-wrap:focus-within .fyc-heat-tooltip,
 .fyc-year-legend-wrap.is-tooltip-open .fyc-heat-tooltip {

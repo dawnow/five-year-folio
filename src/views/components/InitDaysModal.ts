@@ -24,7 +24,7 @@ export class InitDaysModal extends Modal {
     const yearsRange =
       years.length > 1 ? `${years[0]}–${years[years.length - 1]}` : String(years[0] ?? "");
 
-    contentEl.createEl("h2", { text: strings.initModalTitle });
+    this.setTitle(strings.initModalTitle);
 
     const summaryEl = contentEl.createDiv({ cls: "fyc-init-modal-summary" });
     const rows: Array<[string, string]> = [
@@ -62,27 +62,29 @@ export class InitDaysModal extends Modal {
       }
     });
 
-    confirmBtn.addEventListener("click", async () => {
+    confirmBtn.addEventListener("click", () => {
       if (this.isRunning) return;
       this.isRunning = true;
       cancelBtn.disabled = true;
       confirmBtn.disabled = true;
       progressEl.setText(strings.initModalRunning(0, 366));
 
-      try {
-        const result = await this.plugin.index.initializeAllYearDays((done, total) => {
-          progressEl.setText(strings.initModalRunning(done, total));
-        });
-        new Notice(strings.initModalDoneNotice(result.created, result.skipped));
-        this.isRunning = false;
-        this.close();
-      } catch (err) {
-        console.error("Failed to initialize all 366 five-year diary days:", err);
-        new Notice(strings.initModalErrorNotice);
-        this.isRunning = false;
-        cancelBtn.disabled = false;
-        confirmBtn.disabled = false;
-      }
+      void (async () => {
+        try {
+          const result = await this.plugin.index.initializeAllYearDays((done, total) => {
+            progressEl.setText(strings.initModalRunning(done, total));
+          });
+          new Notice(strings.initModalDoneNotice(result.created, result.skipped));
+          this.isRunning = false;
+          this.close();
+        } catch (err) {
+          console.error("Failed to initialize all 366 five-year diary days:", err);
+          new Notice(strings.initModalErrorNotice);
+          this.isRunning = false;
+          cancelBtn.disabled = false;
+          confirmBtn.disabled = false;
+        }
+      })();
     });
   }
 

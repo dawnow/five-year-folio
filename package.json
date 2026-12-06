@@ -1,12 +1,13 @@
 {
   "name": "five-year-folio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Browse and edit Hobonichi-style five-year diary notes in a responsive board with multi-year cards and Peek editing.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "test": "node scripts/run-tests.mjs",
+    "lint": "eslint .",
     "deploy": "npm run build && node scripts/deploy.mjs"
   },
   "keywords": [
@@ -19,8 +20,12 @@
   "devDependencies": {
     "@types/node": "^20.11.0",
     "esbuild": "^0.20.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "globals": "^17.15.0",
     "obsidian": "^1.5.7",
     "tslib": "^2.6.2",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

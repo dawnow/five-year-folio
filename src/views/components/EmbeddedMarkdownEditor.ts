@@ -52,10 +52,10 @@ type ScrollableEditorConstructor = new (
 let cachedEditorCtor: ScrollableEditorConstructor | null | undefined;
 
 function findScrollableEditorCtorFromEditMode(editMode: unknown): ScrollableEditorConstructor | null {
-  let proto: object | null =
+  let proto: unknown =
     editMode && typeof editMode === "object" ? Object.getPrototypeOf(editMode) : null;
   const chain: object[] = [];
-  while (proto && proto !== Object.prototype) {
+  while (proto && typeof proto === "object" && proto !== Object.prototype) {
     chain.push(proto);
     proto = Object.getPrototypeOf(proto);
   }
@@ -84,13 +84,19 @@ function resolveScrollableEditorCtor(app: App, file: TFile | null): ScrollableEd
   }
 
   try {
+    interface EmbedFileLike {
+      path: string;
+      extension: string;
+      basename: string;
+      name: string;
+    }
     const embedRegistry = (
       app as unknown as {
         embedRegistry?: {
           embedByExtension?: {
             md?: (
               ctx: { app: App; containerEl: HTMLElement },
-              file: TFile,
+              file: EmbedFileLike,
               subpath?: string
             ) => {
               editable?: boolean;
@@ -109,24 +115,32 @@ function resolveScrollableEditorCtor(app: App, file: TFile | null): ScrollableEd
       return null;
     }
 
-    const dummyFile =
+    const dummyFile: EmbedFileLike =
       file ??
-      app.vault.getMarkdownFiles()[0] ??
-      ({ path: "", extension: "md", basename: "note", name: "note.md" } as TFile);
-    const tempEl = document.createElement("div");
-    const widget = mdFactory({ app, containerEl: tempEl }, dummyFile, "");
-    if (!widget) {
-      cachedEditorCtor = null;
-      return null;
+      app.vault.getMarkdownFiles()[0] ?? {
+        path: "",
+        extension: "md",
+        basename: "note",
+        name: "note.md",
+      };
+    const tempEl = activeDocument.body.createDiv();
+    try {
+      const widget = mdFactory({ app, containerEl: tempEl }, dummyFile, "");
+      if (!widget) {
+        cachedEditorCtor = null;
+        return null;
+      }
+
+      widget.editable = true;
+      widget.showEditor?.();
+
+      const ctor = findScrollableEditorCtorFromEditMode(widget.editMode);
+      widget.unload?.();
+      cachedEditorCtor = ctor;
+      return ctor;
+    } finally {
+      tempEl.remove();
     }
-
-    widget.editable = true;
-    widget.showEditor?.();
-
-    const ctor = findScrollableEditorCtorFromEditMode(widget.editMode);
-    widget.unload?.();
-    cachedEditorCtor = ctor;
-    return ctor;
   } catch (err) {
     console.warn("Five-Year Folio: failed to resolve native embedded Markdown editor, falling back.", err);
     cachedEditorCtor = null;
@@ -135,11 +149,11 @@ function resolveScrollableEditorCtor(app: App, file: TFile | null): ScrollableEd
 }
 
 function hasSuggestionPopupOpen(): boolean {
-  const nodes = document.body.querySelectorAll(".suggestion-container");
+  const nodes = activeDocument.body.querySelectorAll(".suggestion-container");
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
     if (
-      el instanceof HTMLElement &&
+      el.instanceOf(HTMLElement) &&
       el.getClientRects().length > 0 &&
       window.getComputedStyle(el).display !== "none"
     ) {
@@ -168,7 +182,7 @@ function createCmEditorAdapter(cm: EditorView): Editor {
 
   const adapter = {
     cm,
-    getDoc() {
+    getDoc(this: Editor): Editor {
       return this;
     },
     refresh() {
@@ -614,7 +628,7 @@ export class EmbeddedSectionEditor {
   private syncLivePreviewClass(sourceMode: boolean): void {
     const target =
       this.nativeEditor?.editorEl ??
-      (this.hostEl.querySelector(".markdown-source-view") as HTMLElement | null);
+      this.hostEl.querySelector<HTMLElement>(".markdown-source-view");
     if (!target) return;
     target.toggleClass("is-live-preview", !sourceMode);
     target.toggleClass("is-source-mode", sourceMode);

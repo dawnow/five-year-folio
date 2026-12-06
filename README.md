@@ -10,6 +10,24 @@ Compare the same day across five years at a glance, spot missing days in your cu
 
 ---
 
+## Screenshots
+
+### Large Month Grid (Desktop)
+![Large Month Grid](./assets/desktop-large.png)
+
+### Arc-Peek Editor with Live Preview & Source Mode Toggle
+![Arc-Peek Editor](./assets/desktop-peek.png)
+
+### Compact Split Board (Calendar + 5-Year Cards)
+![Compact Split Board](./assets/desktop-compact.png)
+
+### Mobile View (iOS — Cards Stacked Above Calendar)
+<p align="center">
+  <img src="./assets/mobile-ios.jpg" alt="Mobile Stacked View on iOS" width="320" />
+</p>
+
+---
+
 ## Features
 
 - **3-Tier Responsive Board**

@@ -8,6 +8,16 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.2.1] - 2026-12-06
+
+#### Changed
+- **Obsidian Community Plugin pre-review compliance**:
+  - Audited with `eslint-plugin-obsidianmd` (`recommendedWithLocalesEn`) with zero errors;
+  - Replaced manual `h2`/`h3` settings headings and modal headings with native `Setting.setHeading()` and `Modal.setTitle()`, removed deprecated `.setDynamicTooltip()`, and bumped `minAppVersion` to `1.5.1`;
+  - Removed plugin-name duplication from command IDs (`open-board`, `open-sidebar`, `open-today-note`, `cycle-layout`) and English command names, and standardized English UI strings to sentence case;
+  - Adopted `activeDocument`, `.instanceOf(...)`, and `setCssProps(...)` with `.is-positioned` CSS class toggling for Obsidian popout window and theme compatibility.
+- **README screenshots**: Added desktop (`Large Month Grid`, `Arc-Peek Editor`, `Compact Split`) and iOS mobile showcase screenshots across `README.md`, `README.zh-CN.md`, and `README.zh-TW.md`.
+
 ### [0.2.0] - 2026-12-05
 
 #### Added
@@ -43,6 +53,16 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.2.1] - 2026-12-06
+
+#### 优化（Changed）
+- **Obsidian 官方插件市场上架预审合规整改**：
+  - 接入 `eslint-plugin-obsidianmd`（`recommendedWithLocalesEn`）全量规则扫描实现 **0 Error**；
+  - 将设置页手写 `h2`/`h3` 与弹窗标题统一替换为原生 `Setting.setHeading()` 与 `Modal.setTitle()`，移除已废弃的 `.setDynamicTooltip()`，并将 `minAppVersion` 提升至 `1.5.1`；
+  - 精简命令 ID（`open-board` / `open-sidebar` / `open-today-note` / `cycle-layout`）与英文命令名中的插件名重复，并将英文界面文案统一规范为 Sentence case；
+  - 全面采用 `activeDocument`、`.instanceOf(...)` 与 `setCssProps(...)` 配合样式类切换，完善多窗口弹出与主题兼容性。
+- **完善三语 README 界面预览**：在 `README.md`、`README.zh-CN.md`、`README.zh-TW.md` 中新增桌面端（大格子月历、Arc-Peek 编辑弹窗、紧凑分栏）与 iOS 手机端实景截图。
 
 ### [0.2.0] - 2026-12-05
 

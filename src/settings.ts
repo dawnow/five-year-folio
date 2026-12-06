@@ -141,8 +141,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
     containerEl.empty();
     const s = t();
 
-    containerEl.createEl("h2", { text: s.settingsTitle });
-
     new Setting(containerEl)
       .setName(s.settingFolderName)
       .setDesc(s.settingFolderDesc)
@@ -205,7 +203,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
         slider
           .setLimits(2, 10, 1)
           .setValue(this.plugin.settings.yearSpan)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.yearSpan = value;
             await this.plugin.saveSettings({ rebuildIndex: true });
@@ -227,7 +224,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
           })
       );
 
-    containerEl.createEl("h3", { text: s.headingLayoutDisplay });
+    new Setting(containerEl).setName(s.headingLayoutDisplay).setHeading();
 
     new Setting(containerEl)
       .setName(s.settingLanguageName)
@@ -330,7 +327,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
         })
       );
 
-    containerEl.createEl("h3", { text: s.headingStartupSync });
+    new Setting(containerEl).setName(s.headingStartupSync).setHeading();
 
     new Setting(containerEl)
       .setName(s.settingSyncName)
@@ -372,7 +369,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
       .setName(s.settingHotkeyName)
       .setDesc(s.settingHotkeyDesc(recommendedHotkey));
 
-    const hotkeys = getCommandHotkeys(this.app, `${this.plugin.manifest.id}:open-five-year-folio`);
+    const hotkeys = getCommandHotkeys(this.app, `${this.plugin.manifest.id}:open-board`);
     const badgesEl = hotkeySetting.controlEl.createDiv({ cls: "fyc-hotkey-badges" });
     if (hotkeys.length > 0) {
       for (const hk of hotkeys) {

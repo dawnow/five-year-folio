@@ -8,6 +8,24 @@
 
 ---
 
+## 介面預覽
+
+### 桌面端：大格子月曆（行內摘要對照）
+![大格子月曆](./assets/desktop-large.png)
+
+### 桌面端：Arc-Peek 浮層編輯（即時預覽 / 原始碼切換）
+![Arc-Peek 編輯浮層](./assets/desktop-peek.png)
+
+### 桌面端：緊湊分欄（左側月曆 + 右側 5 年卡片即時預覽）
+![緊湊分欄看板](./assets/desktop-compact.png)
+
+### 手機端（iOS）：卡片置頂 + 單手月曆
+<p align="center">
+  <img src="./assets/mobile-ios.jpg" alt="iOS 手機端緊湊堆疊檢視" width="320" />
+</p>
+
+---
+
 ## 核心特色
 
 - **三檔自適應響應式版面**

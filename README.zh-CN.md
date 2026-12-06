@@ -8,6 +8,24 @@
 
 ---
 
+## 界面预览
+
+### 桌面端：大格子月历（行内摘要对照）
+![大格子月历](./assets/desktop-large.png)
+
+### 桌面端：Arc-Peek 浮层编辑（实时预览 / 源码切换）
+![Arc-Peek 编辑浮层](./assets/desktop-peek.png)
+
+### 桌面端：紧凑分栏（左侧月历 + 右侧 5 年卡片实时预览）
+![紧凑分栏看板](./assets/desktop-compact.png)
+
+### 手机端（iOS）：卡片置顶 + 单手月历
+<p align="center">
+  <img src="./assets/mobile-ios.jpg" alt="iOS 手机端紧凑堆叠视图" width="320" />
+</p>
+
+---
+
 ## 核心特性
 
 - **三档自适应响应式布局**

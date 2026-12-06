@@ -53,7 +53,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     this.refreshStatusBar();
 
     this.addCommand({
-      id: "open-five-year-folio",
+      id: "open-board",
       name: t().cmdOpenMain,
       callback: () => {
         void this.activateView("tab");
@@ -61,7 +61,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "open-five-year-folio-sidebar",
+      id: "open-sidebar",
       name: t().cmdOpenSidebar,
       callback: () => {
         void this.activateView("sidebar");
@@ -69,7 +69,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "open-today-five-year-note",
+      id: "open-today-note",
       name: t().cmdOpenToday,
       callback: () => {
         const today = getToday();
@@ -78,7 +78,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "cycle-five-year-folio-layout",
+      id: "cycle-layout",
       name: t().cmdCycleLayout,
       callback: () => {
         if (Platform.isPhone) {
@@ -191,10 +191,12 @@ export default class FiveYearCalendarPlugin extends Plugin {
     if (this.rebuildTimer !== null) {
       window.clearTimeout(this.rebuildTimer);
     }
-    this.rebuildTimer = window.setTimeout(async () => {
+    this.rebuildTimer = window.setTimeout(() => {
       this.rebuildTimer = null;
-      await this.index.rebuild();
-      this.syncAllOpenViews();
+      void (async () => {
+        await this.index.rebuild();
+        this.syncAllOpenViews();
+      })();
     }, 200);
   }
 
@@ -204,13 +206,15 @@ export default class FiveYearCalendarPlugin extends Plugin {
     if (this.flushFilesTimer !== null) {
       window.clearTimeout(this.flushFilesTimer);
     }
-    this.flushFilesTimer = window.setTimeout(async () => {
+    this.flushFilesTimer = window.setTimeout(() => {
       this.flushFilesTimer = null;
       const files = Array.from(this.pendingFiles);
       this.pendingFiles.clear();
-      for (const f of files) {
-        await this.index.handleFileChange(f);
-      }
+      void (async () => {
+        for (const f of files) {
+          await this.index.handleFileChange(f);
+        }
+      })();
     }, 180);
   }
 
@@ -330,7 +334,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
       });
     }
 
-    this.app.workspace.revealLeaf(leaf);
+    void this.app.workspace.revealLeaf(leaf);
   }
 
   openSettingsTab(): void {

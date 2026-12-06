@@ -79,11 +79,11 @@ export class CellEditorPopover {
   private outsideTimer: number | null = null;
 
   private isVisibleSuggestionOpen(): boolean {
-    const nodes = document.body.querySelectorAll(".suggestion-container");
+    const nodes = activeDocument.body.querySelectorAll(".suggestion-container");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (
-        el instanceof HTMLElement &&
+        el.instanceOf(HTMLElement) &&
         el.getClientRects().length > 0 &&
         window.getComputedStyle(el).display !== "none"
       ) {
@@ -121,10 +121,10 @@ export class CellEditorPopover {
   }
 
   open(): void {
-    document.body.querySelectorAll(".fyc-peek-backdrop, .fyc-popover").forEach((el) => el.remove());
+    activeDocument.body.querySelectorAll(".fyc-peek-backdrop, .fyc-popover").forEach((el) => el.remove());
 
     const strings = t();
-    const backdrop = document.body.createDiv({
+    const backdrop = activeDocument.body.createDiv({
       cls:
         this.options.enableBackdropBlur === false
           ? "fyc-peek-backdrop is-no-blur"
@@ -149,7 +149,7 @@ export class CellEditorPopover {
       this.outsideTimer = null;
       if (!this.isClosed && !this.isClosing) {
         window.addEventListener("keydown", this.handleWindowKeyDown, true);
-        document.addEventListener("pointerdown", this.handleOutsidePointerDown, true);
+        activeDocument.addEventListener("pointerdown", this.handleOutsidePointerDown, true);
       }
     }, 0);
   }
@@ -414,20 +414,22 @@ export class CellEditorPopover {
       attr: { type: "button", title: strings.openHeadingTitle },
     });
     setIcon(openFileBtn, "external-link");
-    openFileBtn.addEventListener("click", async () => {
+    openFileBtn.addEventListener("click", () => {
       if (this.isClosing) return;
       this.clearDebounce();
       if (this.editor) {
         this.draftContent = this.editor.getValue();
       }
-      await this.commitCurrentIfDirty(true);
-      const targetYear = this.activeYear;
-      const shouldRefresh = this.hadAnySave;
-      this.destroy();
-      if (shouldRefresh) {
-        this.index.triggerRefresh();
-      }
-      await this.index.openDayNote(this.options.month, this.options.day, targetYear);
+      void (async () => {
+        await this.commitCurrentIfDirty(true);
+        const targetYear = this.activeYear;
+        const shouldRefresh = this.hadAnySave;
+        this.destroy();
+        if (shouldRefresh) {
+          this.index.triggerRefresh();
+        }
+        await this.index.openDayNote(this.options.month, this.options.day, targetYear);
+      })();
     });
 
     const closeBtn = actions.createEl("button", {
@@ -487,12 +489,14 @@ export class CellEditorPopover {
       pill.createSpan({ cls: "fyc-year-pill-dot" });
       pill.createSpan({ text: String(year) });
 
-      pill.addEventListener("click", async () => {
+      pill.addEventListener("click", () => {
         if (year === this.activeYear || this.isClosing) return;
         this.clearDebounce();
-        await this.commitCurrentIfDirty(true);
-        this.activeYear = year;
-        this.loadYearState(year);
+        void (async () => {
+          await this.commitCurrentIfDirty(true);
+          this.activeYear = year;
+          this.loadYearState(year);
+        })();
       });
     }
   }
@@ -596,12 +600,14 @@ export class CellEditorPopover {
         const item = refBox.createDiv({ cls: `fyc-popover-ref-item fyc-year-slot-${refSlot}` });
         item.createSpan({ cls: "fyc-popover-ref-year", text: String(y) });
         item.createSpan({ cls: "fyc-popover-ref-text", text: sec.content.replace(/\n+/g, " ") });
-        item.addEventListener("click", async () => {
+        item.addEventListener("click", () => {
           if (this.isClosing) return;
           this.clearDebounce();
-          await this.commitCurrentIfDirty(true);
-          this.activeYear = y;
-          this.loadYearState(y);
+          void (async () => {
+            await this.commitCurrentIfDirty(true);
+            this.activeYear = y;
+            this.loadYearState(y);
+          })();
         });
       }
     }
@@ -684,7 +690,7 @@ export class CellEditorPopover {
       this.outsideTimer = null;
     }
     window.removeEventListener("keydown", this.handleWindowKeyDown, true);
-    document.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
+    activeDocument.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
     if (this.editor) {
       this.draftContent = this.editor.getValue();
     }
@@ -708,7 +714,7 @@ export class CellEditorPopover {
       this.outsideTimer = null;
     }
     window.removeEventListener("keydown", this.handleWindowKeyDown, true);
-    document.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
+    activeDocument.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
     this.disposeBodyEditor();
     if (this.backdropEl) {
       this.backdropEl.remove();

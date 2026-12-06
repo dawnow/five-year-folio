@@ -200,13 +200,13 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         ".mobile-toolbar, .suggestion-container, .prompt, .menu, .modal-container, .popover";
 
       const isVisibleOverlayOpen = (): boolean => {
-        const nodes = document.body.querySelectorAll(
+        const nodes = activeDocument.body.querySelectorAll(
           ".suggestion-container, .prompt, .menu, .modal-container"
         );
         for (let i = 0; i < nodes.length; i++) {
           const el = nodes[i];
           if (
-            el instanceof HTMLElement &&
+            el.instanceOf(HTMLElement) &&
             el.getClientRects().length > 0 &&
             window.getComputedStyle(el).display !== "none"
           ) {
@@ -296,9 +296,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           outsideTimer = null;
         }
         window.removeEventListener("keydown", onWindowKeyDown, true);
-        document.removeEventListener("pointerdown", onOutsidePointerDown, true);
-        document.removeEventListener("pointerdown", onMobilePointerDown, true);
-        document.removeEventListener("pointerup", onMobilePointerUp, true);
+        activeDocument.removeEventListener("pointerdown", onOutsidePointerDown, true);
+        activeDocument.removeEventListener("pointerdown", onMobilePointerDown, true);
+        activeDocument.removeEventListener("pointerup", onMobilePointerUp, true);
         pendingTap = null;
         if (sectionEditor) {
           sectionEditor.destroy();
@@ -381,10 +381,10 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         outsideTimer = null;
         if (isClosing) return;
         if (Platform.isMobile) {
-          document.addEventListener("pointerdown", onMobilePointerDown, true);
-          document.addEventListener("pointerup", onMobilePointerUp, true);
+          activeDocument.addEventListener("pointerdown", onMobilePointerDown, true);
+          activeDocument.addEventListener("pointerup", onMobilePointerUp, true);
         } else {
-          document.addEventListener("pointerdown", onOutsidePointerDown, true);
+          activeDocument.addEventListener("pointerdown", onOutsidePointerDown, true);
         }
       }, 0);
 
@@ -432,7 +432,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
             blurCheckTimer = null;
             if (isClosing || !sectionEditor) return;
             if (
-              sectionEditor.containsTarget(document.activeElement) ||
+              sectionEditor.containsTarget(activeDocument.activeElement) ||
               isVisibleOverlayOpen()
             ) {
               return;

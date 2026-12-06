@@ -86,7 +86,6 @@ export interface Strings {
 
   imagePlaceholder: string;
 
-  settingsTitle: string;
   settingFolderName: string;
   settingFolderDesc: string;
   settingPatternName: string;
@@ -250,7 +249,6 @@ export const zhCN: Strings = {
 
   imagePlaceholder: "[图片]",
 
-  settingsTitle: "五年日记板设置",
   settingFolderName: "五年日记文件夹",
   settingFolderDesc: "存放五年日记 Markdown 文件的根目录（例如 Journal 26-30）。",
   settingPatternName: "文件路径命名格式",
@@ -418,7 +416,6 @@ export const zhTW: Strings = {
 
   imagePlaceholder: "[圖片]",
 
-  settingsTitle: "五年日記板設定",
   settingFolderName: "五年日記資料夾",
   settingFolderDesc: "存放五年日記 Markdown 檔案的根目錄（例如 Journal 26-30）。",
   settingPatternName: "檔案路徑命名格式",
@@ -505,19 +502,19 @@ export const en: Strings = {
   appName: "Five-Year Folio",
   ribbonOpenTitle: "Open Five-Year Folio",
   statusBarAria: "Open Five-Year Folio",
-  cmdOpenMain: "Open Five-Year Folio",
-  cmdOpenSidebar: "Open Five-Year Folio in right sidebar",
-  cmdOpenToday: "Open today's five-year note at current year",
-  cmdCycleLayout: "Cycle Five-Year Folio layout (Auto / Compact / Large)",
+  cmdOpenMain: "Open board",
+  cmdOpenSidebar: "Open in right sidebar",
+  cmdOpenToday: "Open today's note at current year",
+  cmdCycleLayout: "Cycle layout (auto / compact / large)",
   noticePhoneCompactOnly: "Compact view is always used on phones",
-  noticeLayoutSwitched: (label) => `Five-Year Folio layout: ${label}`,
+  noticeLayoutSwitched: (label) => `Layout switched to: ${label}`,
 
   layoutAuto: "Auto",
   layoutCompact: "Compact",
   layoutLarge: "Large",
   layoutAutoTitle: "Automatically switch between compact and large grid by width",
   layoutCompactTitle: "Compact calendar + 5-year cards",
-  layoutLargeTitle: "Large month grid + Peek editor",
+  layoutLargeTitle: "Large month grid + peek editor",
 
   filterAll: "5Y",
   filterFilled: "Filled",
@@ -535,12 +532,12 @@ export const en: Strings = {
   badgeThisYear: "Current",
   badgeLastYear: "Last yr",
   dotFilledTitle: (year, chars) => `${year}: ${chars} chars`,
-  dotEmptyTitle: (year) => `${year}: No entry`,
+  dotEmptyTitle: (year) => `${year}: no entry`,
 
   compactCellTitleFilled: (monthDay, year, chars) => `${monthDay} · ${year}: ${chars} chars`,
-  compactCellTitleMissing: (monthDay, year) => `${monthDay} · ${year}: Missing`,
-  compactCellTitleFuture: (monthDay) => `${monthDay} · Future date`,
-  compactCellTitleEmpty: (monthDay, year) => `${monthDay} · ${year}: Empty`,
+  compactCellTitleMissing: (monthDay, year) => `${monthDay} · ${year}: missing`,
+  compactCellTitleFuture: (monthDay) => `${monthDay} · future date`,
+  compactCellTitleEmpty: (monthDay, year) => `${monthDay} · ${year}: empty`,
 
   statsYearAndMonth: (yearFilled, yearTotal, monthFilled, monthTotal) =>
     `Year ${yearFilled}/${yearTotal} · Month ${monthFilled}/${monthTotal}`,
@@ -554,14 +551,14 @@ export const en: Strings = {
   heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} chars`,
   heatLess: "Less",
   heatMore: "More",
-  leapDayPillCompact: "Feb 29 (Leap)",
-  leapDayBtnLarge: "View / Edit Feb 29 (Leap Day)",
+  leapDayPillCompact: "Feb 29 (leap)",
+  leapDayBtnLarge: "View / edit Feb 29 (leap day)",
   largeOpenNoteTitle: "Open note in editor",
   largeEmptyFocusPrompt: "Write something…",
 
   openDayNoteTitle: "Open this day's note in Obsidian",
   yearsFilledProgress: (filled, total) => `${filled}/${total} yrs`,
-  yearJumpHint: (year) => `⌘+Click to open note at ## ${year}`,
+  yearJumpHint: (year) => `⌘+click to open note at ## ${year}`,
   charCount: (chars) => `${chars} chars`,
   charCountWithState: (chars, state) => `${chars} chars · ${state}`,
   cardPlaceholder: (year) => `Click to write for ${year}…`,
@@ -574,19 +571,18 @@ export const en: Strings = {
   showAllYears: (total) => `Show all ${total} years`,
 
   popoverAriaLabel: (monthDay) => `${monthDay} editor`,
-  toggleSourceModeTitle: "Switch to Source mode",
-  toggleLivePreviewTitle: "Switch to Live Preview",
+  toggleSourceModeTitle: "Switch to source mode",
+  toggleLivePreviewTitle: "Switch to live preview",
   openHeadingTitle: "Open this year heading in note",
   closeTitle: "Close (Esc)",
   popoverFooterHint: "Auto-saves · ⌘↵, Esc, or click outside",
-  popoverFooterHintMobile: "Auto-saves · Tap outside or × to close",
+  popoverFooterHintMobile: "Auto-saves · tap outside or × to close",
   previewEmptyHint: "Nothing written for this day yet. Switch to edit mode to start writing.",
   otherYearsRefTitle: "Other years on this date",
   noticePopoverSaveFailed: "Failed to save five-year diary section. Check file permissions.",
 
   imagePlaceholder: "[Image]",
 
-  settingsTitle: "Five-Year Folio settings",
   settingFolderName: "Five-year diary folder",
   settingFolderDesc: "Root folder containing your five-year diary Markdown files (e.g. Journal 26-30).",
   settingPatternName: "File path pattern",
@@ -625,7 +621,7 @@ export const en: Strings = {
   settingHeatmapName: "Word-count heatmap thresholds",
   settingHeatmapDesc: "Three ascending numbers dividing L1–L4 color intensity, e.g. 40, 120, 260.",
   settingBlurName: "Peek backdrop blur",
-  settingBlurDesc: "Apply a subtle glass blur behind the Peek editor modal. Disable on older devices or when hardware acceleration is off for smoother animations.",
+  settingBlurDesc: "Apply a subtle glass blur behind the peek editor modal. Disable on older devices or when hardware acceleration is off for smoother animations.",
 
   headingStartupSync: "Startup & sync",
   settingSyncName: "Follow active diary note",
@@ -633,13 +629,13 @@ export const en: Strings = {
   settingStartupName: "On Obsidian startup",
   settingStartupDesc: "Keep disabled if you already open today's note via Templater startup.md, or let Five-Year Folio handle it.",
   startupOptNone: "Do nothing (compatible with startup.md)",
-  startupOptCalendar: "Open Five-Year Folio",
+  startupOptCalendar: "Open board",
   startupOptTodayNote: "Open today's note at current year",
   settingStatusBarName: "Status bar shortcut",
-  settingStatusBarDesc: "Show a Five-Year Folio shortcut in the bottom-right status bar.",
-  settingHotkeyName: "Hotkey to open Five-Year Folio",
+  settingStatusBarDesc: "Show a board shortcut in the bottom-right status bar.",
+  settingHotkeyName: "Open board hotkey",
   settingHotkeyDesc: (recommended) =>
-    `Assign a global shortcut in Obsidian's native Hotkeys settings (recommended: ${recommended}) to avoid conflicts.`,
+    `Assign a global shortcut in Obsidian's native hotkeys settings (recommended: ${recommended}) to avoid conflicts.`,
   settingHotkeyUnset: "Not set",
   settingHotkeyBtn: "Customize",
 

@@ -217,8 +217,10 @@ export function renderCompactMonthGrid(
       desiredLeft = minLeft;
     }
 
-    heatTooltip.style.left = `${Math.round(desiredLeft - wrapRect.left)}px`;
-    heatTooltip.style.right = "auto";
+    heatTooltip.addClass("is-positioned");
+    heatTooltip.setCssProps({
+      left: `${Math.round(desiredLeft - wrapRect.left)}px`,
+    });
   };
 
   legendWrap.addEventListener("mouseenter", positionTooltip);

@@ -102,12 +102,12 @@ export class FiveYearCalendarView extends ItemView {
       const nextLayout = this.getEffectiveLayoutForWidth(nextWidth);
       this.containerWidth = nextWidth;
       if (prevLayout !== nextLayout) {
-        const active = document.activeElement as HTMLElement | null;
+        const active = activeDocument.activeElement;
         const isEditingInside =
           active !== null &&
           this.contentEl.contains(active) &&
-          (active instanceof HTMLTextAreaElement ||
-            active.isContentEditable ||
+          (active.instanceOf(HTMLTextAreaElement) ||
+            (active.instanceOf(HTMLElement) && active.isContentEditable) ||
             Boolean(active.closest(".cm-editor, .fyc-embedded-editor")));
         if (isEditingInside) {
           this.pendingResizeRender = true;
@@ -285,18 +285,18 @@ export class FiveYearCalendarView extends ItemView {
       this.focusYear = next.year;
     }
     this.render();
-    const selectedCell = this.contentEl.querySelector(
+    const selectedCell = this.contentEl.querySelector<HTMLElement>(
       ".fyc-large-cell.is-selected, .fyc-compact-cell.is-selected"
-    ) as HTMLElement | null;
+    );
     selectedCell?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   private openSelectedForEdit(): void {
     const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
     if (effective === "large") {
-      const selectedCell = this.contentEl.querySelector(
+      const selectedCell = this.contentEl.querySelector<HTMLElement>(
         ".fyc-large-cell.is-selected"
-      ) as HTMLElement | null;
+      );
       const rect = selectedCell?.getBoundingClientRect();
       const originRect: OriginRect = rect
         ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
@@ -305,9 +305,10 @@ export class FiveYearCalendarView extends ItemView {
       return;
     }
 
-    const focusCard = (this.contentEl.querySelector(".fyc-year-card.is-focus-year") ??
-      this.contentEl.querySelector(".fyc-year-card")) as HTMLElement | null;
-    const bodyEl = focusCard?.querySelector(".fyc-year-card-body") as HTMLElement | null;
+    const focusCard =
+      this.contentEl.querySelector<HTMLElement>(".fyc-year-card.is-focus-year") ??
+      this.contentEl.querySelector<HTMLElement>(".fyc-year-card");
+    const bodyEl = focusCard?.querySelector<HTMLElement>(".fyc-year-card-body") ?? null;
     if (bodyEl) {
       focusCard?.scrollIntoView({ block: "nearest" });
       bodyEl.click();
@@ -319,7 +320,8 @@ export class FiveYearCalendarView extends ItemView {
     if (evt.isComposing || evt.metaKey || evt.ctrlKey || evt.altKey) return;
     if (this.activePopover || this.activeYearMenuEl) return;
 
-    const activeEl = document.activeElement as HTMLElement | null;
+    const rawActive = activeDocument.activeElement;
+    const activeEl = rawActive && rawActive.instanceOf(HTMLElement) ? rawActive : null;
     const targetEl = evt.target as HTMLElement | null;
     const isEditable = (el: HTMLElement | null): boolean =>
       Boolean(
@@ -332,13 +334,13 @@ export class FiveYearCalendarView extends ItemView {
       );
     if (isEditable(activeEl) || isEditable(targetEl)) return;
 
-    const overlays = document.body.querySelectorAll(
+    const overlays = activeDocument.body.querySelectorAll(
       ".modal-container, .prompt, .suggestion-container, .menu"
     );
     for (let i = 0; i < overlays.length; i++) {
       const el = overlays[i];
       if (
-        el instanceof HTMLElement &&
+        el.instanceOf(HTMLElement) &&
         el.getClientRects().length > 0 &&
         window.getComputedStyle(el).display !== "none"
       ) {
@@ -401,7 +403,7 @@ export class FiveYearCalendarView extends ItemView {
       return;
     }
 
-    const menu = document.body.createDiv({ cls: "fyc-year-menu" });
+    const menu = activeDocument.body.createDiv({ cls: "fyc-year-menu" });
     menu.setAttr("role", "listbox");
     this.activeYearMenuEl = menu;
 
@@ -434,11 +436,13 @@ export class FiveYearCalendarView extends ItemView {
 
     const rect = anchorBtn.getBoundingClientRect();
     const menuWidth = Math.max(126, rect.width + 36);
-    menu.style.minWidth = `${menuWidth}px`;
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth - 12));
     const top = Math.min(rect.bottom + 6, window.innerHeight - menu.offsetHeight - 12);
-    menu.style.left = `${Math.round(left)}px`;
-    menu.style.top = `${Math.round(Math.max(12, top))}px`;
+    menu.setCssProps({
+      minWidth: `${menuWidth}px`,
+      left: `${Math.round(left)}px`,
+      top: `${Math.round(Math.max(12, top))}px`,
+    });
 
     const onPointerDown = (evt: PointerEvent) => {
       const target = evt.target as Node | null;
@@ -454,13 +458,13 @@ export class FiveYearCalendarView extends ItemView {
     };
 
     const timer = window.setTimeout(() => {
-      document.addEventListener("pointerdown", onPointerDown, true);
+      activeDocument.addEventListener("pointerdown", onPointerDown, true);
       window.addEventListener("keydown", onKeyDown, true);
     }, 0);
 
     this.closeYearMenu = () => {
       window.clearTimeout(timer);
-      document.removeEventListener("pointerdown", onPointerDown, true);
+      activeDocument.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }
