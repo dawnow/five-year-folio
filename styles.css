@@ -1127,10 +1127,10 @@
   opacity: 0.85;
 }
 
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6,
-.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6,
-.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 {
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6,
+.is-mobile .fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6,
+.is-mobile .fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 {
   --file-margins: 0px;
   --file-margins-top: 0px;
   --file-margins-bottom: 0px;
@@ -1140,36 +1140,36 @@
   min-width: 0;
   max-width: 100%;
   min-height: var(--fyc-editor-min-height);
-  padding: 0 !important;
-  margin: 0 !important;
+  padding: 0;
+  margin: 0;
   background: transparent;
   font-family: var(--font-text);
 }
 
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .mod-header,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .mod-header,
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .inline-title,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .inline-title,
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .metadata-container,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .metadata-container,
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .embedded-backlinks,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .embedded-backlinks,
-.fyc-root .fyc-embedded-editor .cm-gutters,
-.fyc-peek-card .fyc-embedded-editor .cm-gutters {
-  display: none !important;
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .mod-header,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .mod-header,
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .inline-title,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .inline-title,
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .metadata-container,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .metadata-container,
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .embedded-backlinks,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .embedded-backlinks,
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .cm-gutters,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .cm-gutters {
+  display: none;
 }
 
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
-.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
-.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor {
-  height: auto !important;
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
+.is-mobile .fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor,
+.is-mobile .fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-editor {
+  height: auto;
   min-height: var(--fyc-editor-min-height);
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  padding: 0 !important;
-  margin: 0 !important;
+  padding: 0;
+  margin: 0;
   background: transparent;
   border: none;
   outline: none;
@@ -1179,47 +1179,47 @@
   line-height: 1.68;
 }
 
-.fyc-embedded-editor .cm-editor.cm-focused {
+.fyc-embedded-editor.fyc-embedded-editor .cm-editor.cm-focused {
   outline: none;
   box-shadow: none;
 }
 
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
-.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
-.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
   overflow-x: hidden;
-  padding: 0 !important;
-  margin: 0 !important;
+  padding: 0;
+  margin: 0;
   font-family: var(--font-text);
 }
 
-.fyc-year-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
-.is-mobile .fyc-year-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
-  overflow: visible !important;
+.fyc-year-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-year-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
+  overflow: visible;
 }
 
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
-.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
-.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
-.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
-.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer {
-  min-height: 0 !important;
-  max-width: 100% !important;
-  padding: 0 !important;
-  margin: 0 !important;
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.is-mobile .fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.is-mobile .fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-sizer,
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
+.is-mobile .fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer,
+.is-mobile .fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-contentContainer {
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
 }
 
-.fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
-.fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
-.is-mobile .fyc-root .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
-.is-mobile .fyc-peek-card .fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content {
+.fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
+.fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
+.is-mobile .fyc-root .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content,
+.is-mobile .fyc-peek-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-content {
   min-height: var(--fyc-editor-min-height);
-  padding: 2px 0 6px !important;
-  margin: 0 !important;
+  padding: 2px 0 6px;
+  margin: 0;
   min-width: 0;
   max-width: 100%;
   white-space: pre-wrap;

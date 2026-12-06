@@ -1,8 +1,8 @@
 {
   "id": "five-year-folio",
   "name": "Five-Year Folio",
-  "version": "0.2.1",
-  "minAppVersion": "1.5.1",
+  "version": "0.2.2",
+  "minAppVersion": "1.7.2",
   "description": "Browse and edit Hobonichi-style five-year diary notes in a responsive board with multi-year cards and Peek editing.",
   "author": "Dawn",
   "authorUrl": "https://github.com/dawnow",

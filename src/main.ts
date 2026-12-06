@@ -334,7 +334,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
       });
     }
 
-    void this.app.workspace.revealLeaf(leaf);
+    await this.app.workspace.revealLeaf(leaf);
   }
 
   openSettingsTab(): void {

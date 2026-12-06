@@ -8,6 +8,15 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.2.2] - 2026-12-06
+
+#### Changed
+- **Obsidian Community Directory compliance & automated release pipeline**:
+  - Raised `minAppVersion` to `1.7.2` (required by async `workspace.revealLeaf`) and awaited `this.app.workspace.revealLeaf(leaf)` in `activateView`;
+  - Replaced all `!important` overrides in embedded editor styles (`styles.css`) with higher-specificity selectors (zero CSS lint warnings);
+  - Declared `@codemirror/state` and `@codemirror/view` in `devDependencies` (still bundled externally by esbuild);
+  - Added GitHub Actions release workflow (`.github/workflows/release.yml`) with build provenance artifact attestations (`actions/attest-build-provenance`) for `main.js`, `manifest.json`, and `styles.css`.
+
 ### [0.2.1] - 2026-12-06
 
 #### Changed
@@ -53,6 +62,15 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.2.2] - 2026-12-06
+
+#### 优化（Changed）
+- **Obsidian 官方社区目录合规修复与自动化签名发布**：
+  - 将 `minAppVersion` 提升至 `1.7.2`（适配异步 `workspace.revealLeaf` API），并在 `activateView` 中改为 `await this.app.workspace.revealLeaf(leaf)`；
+  - 移除嵌入式编辑器样式（`styles.css`）中的全部 15 处 `!important`，改用更高权重选择器覆盖，CSS 检查 0 Warning；
+  - 在 `package.json` 的 `devDependencies` 中显式声明 `@codemirror/state` 与 `@codemirror/view`（仍由 esbuild 保持 external，不增加产物体积）；
+  - 新增 GitHub Actions 自动发布流水线（`.github/workflows/release.yml`），为 `main.js`、`manifest.json` 和 `styles.css` 生成构建溯源签名（`actions/attest-build-provenance`）。
 
 ### [0.2.1] - 2026-12-06
 
