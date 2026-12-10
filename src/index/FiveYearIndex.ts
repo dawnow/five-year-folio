@@ -399,19 +399,12 @@ export class FiveYearIndex {
 }
 
 export function getVisibleYearsForEntry(
-  entry: DayEntry | undefined,
   focusYear: number,
   configuredYears: number[],
   filter: YearFilter
 ): number[] {
-  if (filter === "all") {
-    return [...configuredYears];
+  if (filter === "focus") {
+    return configuredYears.includes(focusYear) ? [focusYear] : configuredYears.slice(0, 1);
   }
-
-  // "filled"
-  const filledYears = configuredYears.filter((y) => entry?.sections.get(y)?.hasContent);
-  if (filledYears.length > 0) {
-    return filledYears;
-  }
-  return configuredYears.includes(focusYear) ? [focusYear] : configuredYears.slice(0, 1);
+  return [...configuredYears];
 }

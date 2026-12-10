@@ -1,4 +1,4 @@
-**English** · [简体中文](./README.zh-CN.md) · [繁體中文](./README.zh-TW.md)
+**English** · [简体中文](./README.zh-CN.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md)
 
 # Five-Year Folio
 
@@ -49,9 +49,9 @@ Compare the same day across five years at a glance, spot missing days in your cu
 - **Zero Prerequisites (No Templater Required)**
   - **Create on Demand**: Click any date and start writing — folders, daily `.md` files, and year headings are automatically generated for you.
   - **One-Click 366-Day Initialization**: Prefer pre-generating all 366 daily blank templates upfront? Trigger the safe initializer from settings or the empty-vault onboarding banner (never overwrites existing notes).
-  - **Locale-Aware Year Headings**: Newly generated files automatically match your active UI language (`## 2026 Wed`, `## 2026 周三`, or `## 2026 週三`), while existing headings remain untouched.
-- **Trilingual UI**
-  - Supports **English**, **简体中文**, and **繁體中文** — automatically following Obsidian's language setting, or manually selectable in plugin settings.
+  - **Locale-Aware Year Headings**: Newly generated files automatically match your active UI language (`## 2026 Wed`, `## 2026 周三`, `## 2026 週三`, or `## 2026 (水)`), while existing headings remain untouched.
+- **4-Language UI**
+  - Supports **English**, **简体中文**, **繁體中文**, and **日本語** — automatically following Obsidian's language setting, or manually selectable in plugin settings.
 - **Optional Backdrop Blur Toggle**
   - Toggle **Peek backdrop blur** in settings to switch between glassmorphism blur and a lightweight zero-blur dark scrim on older hardware or when hardware acceleration is disabled.
 
@@ -130,7 +130,7 @@ npm run deploy
 | File path pattern | Relative path template without `.md` (`MM`, `M`, `DD`, `D`) | `MM/MM月DD日` |
 | Start year & span | Starting year and consecutive years per file | `2026`, `5` years |
 | Year heading level | Markdown heading level for each year section | `H2 (##)` |
-| Interface language | Auto-follow Obsidian, `简体中文`, `繁體中文`, or `English` | `auto` |
+| Interface language | Auto-follow Obsidian, `简体中文`, `繁體中文`, `English`, or `日本語` | `auto` |
 | Default layout mode | Auto / Compact / Large | `auto` |
 | Word-count heatmap thresholds | Three ascending cutoffs for L1–L4 shading intensity | `40, 120, 260` |
 | Peek backdrop blur | Toggle glassmorphism blur behind the Large-grid Peek card | `true` |

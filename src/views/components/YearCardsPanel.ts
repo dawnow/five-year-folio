@@ -44,10 +44,17 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
   const strings = t();
   const locale = getActiveLocale();
   const initialEntry = index.getEntry(month, day);
-  const visibleYears = getVisibleYearsForEntry(initialEntry, focusYear, configuredYears, yearFilter);
+  const visibleYears = getVisibleYearsForEntry(focusYear, configuredYears, yearFilter);
+  const isSingleFocus = yearFilter === "focus";
 
   const panel = container.createDiv({
-    cls: `fyc-cards-panel ${opts.spacious ? "is-spacious" : ""}`,
+    cls: [
+      "fyc-cards-panel",
+      opts.spacious ? "is-spacious" : "",
+      isSingleFocus ? "is-single-focus" : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
   });
 
   // Sticky Header
@@ -69,10 +76,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     attr: {
       type: "button",
       title: strings.openDayNoteTitle,
-      "aria-label": strings.openDayNoteTitle,
     },
   });
-  setIcon(openNoteBtn, "external-link");
+  setIcon(openNoteBtn, "file-symlink");
   openNoteBtn.addEventListener("click", () => {
     void index.openDayNote(month, day, focusYear);
   });
@@ -395,7 +401,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         value: currentContent,
         placeholder: getEditorPlaceholder(locale, Platform.isMobile ? "mobile-inline" : "desktop"),
         sourceMode: false,
-        minHeightPx: 116,
+        minHeightPx: isSingleFocus ? (Platform.isMobile ? 168 : 240) : 116,
         onChange: (value, composing) => {
           latestDraft = value;
           if (!composing) {

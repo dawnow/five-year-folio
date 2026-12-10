@@ -58,7 +58,6 @@ export function renderYearDotsRow(
     const label = hasContent
       ? strings.dotFilledTitle(year, section?.charCount ?? 0)
       : strings.dotEmptyTitle(year);
-    dot.setAttr("aria-label", label);
     dot.setAttr("title", label);
   }
 }

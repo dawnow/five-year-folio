@@ -102,7 +102,7 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
       cls: "fyc-icon-btn fyc-large-open-btn",
       attr: { type: "button", title: strings.largeOpenNoteTitle },
     });
-    setIcon(openBtn, "external-link");
+    setIcon(openBtn, "file-symlink");
     openBtn.addEventListener("click", (evt) => {
       evt.stopPropagation();
       opts.onOpenNote(cell.month, cell.day, focusYear);

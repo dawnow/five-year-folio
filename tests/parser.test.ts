@@ -203,6 +203,15 @@ function runTests(): void {
   );
   assert.ok(tmplEN.includes("## 2026 Wed"));
 
+  const tmplJA = generateDayTemplate(12, 2, [2026, 2027], 2, (y, m, d) =>
+    getLocalizedWeekday(y, m, d, "ja")
+  );
+  assert.ok(tmplJA.includes("## 2026 (水)"));
+  assert.ok(tmplJA.includes("## 2027 (木)"));
+  const parsedJA = parseSectionsFromMarkdown(tmplJA, 2, [2026, 2027]);
+  assert.equal(parsedJA.get(2026)?.weekdayLabel, "(水)");
+  assert.equal(parsedJA.get(2027)?.weekdayLabel, "(木)");
+
   // Leap-year full calendar count for 366-day initializer
   let totalLeapDays = 0;
   for (let m = 1; m <= 12; m++) {
@@ -271,17 +280,21 @@ function runTests(): void {
   assert.equal(resolveLocale("zh_Hant"), "zh-TW");
   assert.equal(resolveLocale("en"), "en");
   assert.equal(resolveLocale("en-US"), "en");
-  assert.equal(resolveLocale("ja"), "en");
+  assert.equal(resolveLocale("ja"), "ja");
+  assert.equal(resolveLocale("ja-JP"), "ja");
+  assert.equal(resolveLocale("fr"), "en");
   assert.equal(resolveLocale(null), "en");
   assert.equal(resolveLocale(undefined), "en");
 
   const sCN = getStrings("zh-CN");
   const sTW = getStrings("zh-TW");
   const sEN = getStrings("en");
+  const sJA = getStrings("ja");
   assert.equal(sCN.appName, "五年日记板");
   assert.equal(sTW.appName, "五年日記板");
   assert.equal(sEN.appName, "Five-Year Folio");
-  assert.ok(sCN.today && sTW.today && sEN.today);
+  assert.equal(sJA.appName, "5年日記ボード");
+  assert.ok(sCN.today && sTW.today && sEN.today && sJA.today);
   assert.ok(sCN.openSettingsTitle && sTW.openSettingsTitle && sEN.openSettingsTitle);
   assert.ok(sCN.toggleSourceModeTitle && sTW.toggleSourceModeTitle && sEN.toggleSourceModeTitle);
   assert.ok(sCN.toggleLivePreviewTitle && sTW.toggleLivePreviewTitle && sEN.toggleLivePreviewTitle);
@@ -303,24 +316,58 @@ function runTests(): void {
   assert.equal(formatMonthDay(12, 2, "zh-CN"), "12月02日");
   assert.equal(formatMonthDay(12, 2, "zh-TW"), "12月02日");
   assert.equal(formatMonthDay(12, 2, "en"), "Dec 2");
+  assert.equal(formatMonthDay(12, 2, "ja"), "12月02日");
 
   assert.equal(getLocalizedWeekday(2026, 12, 2, "zh-CN"), "周三");
   assert.equal(getLocalizedWeekday(2026, 12, 2, "zh-TW"), "週三");
   assert.equal(getLocalizedWeekday(2026, 12, 2, "en"), "Wed");
+  assert.equal(getLocalizedWeekday(2026, 12, 2, "ja"), "(水)");
 
   assert.deepEqual(getLocalizedWeekdayHeaders(1, "large", "zh-TW").slice(0, 2), ["週一", "週二"]);
   assert.deepEqual(getLocalizedWeekdayHeaders(0, "compact", "en").slice(0, 2), ["Sun", "Mon"]);
+  assert.deepEqual(getLocalizedWeekdayHeaders(1, "large", "ja").slice(0, 2), ["月", "火"]);
+  assert.deepEqual(getLocalizedWeekdayHeaders(0, "compact", "ja").slice(0, 2), ["日", "月"]);
 
-  for (const loc of ["zh", "zh-CN", "zh-TW", "en"] as const) {
-    for (const ctx of ["desktop", "mobile-inline", "mobile-peek"] as const) {
+  for (const loc of ["zh", "zh-CN", "zh-TW", "en", "ja"] as const) {
+    for (const ctx of ["desktop", "mobile-inline", "mobile-peek", "desktop-focus", "mobile-focus"] as const) {
       assert.ok(getEditorPlaceholder(loc, ctx).startsWith(KIERKEGAARD_QUOTE_DA));
     }
   }
   assert.ok(getEditorPlaceholder("zh-CN", "desktop").includes("点击编辑区外"));
   assert.ok(getEditorPlaceholder("zh-CN", "mobile-inline").includes("点击编辑区外"));
   assert.ok(getEditorPlaceholder("zh-CN", "mobile-peek").includes("点击卡片外"));
+  assert.ok(getEditorPlaceholder("zh-CN", "desktop-focus").includes("Esc"));
+  assert.ok(getEditorPlaceholder("zh-CN", "mobile-focus").includes("自动保存"));
   assert.ok(getEditorPlaceholder("en", "desktop").includes("click outside"));
   assert.ok(getEditorPlaceholder("en", "mobile-inline").includes("tap outside"));
+  assert.ok(getEditorPlaceholder("en", "desktop-focus").includes("Esc"));
+  assert.ok(getEditorPlaceholder("ja", "desktop").includes("自動保存"));
+  assert.ok(getEditorPlaceholder("ja", "desktop-focus").includes("Esc"));
+  assert.equal(sCN.filterFocus, "今年");
+  assert.equal(sCN.filterAll, "五年");
+  assert.equal(sCN.densityFocused, "今年");
+  assert.equal(sCN.densityAll, "五年");
+  assert.equal(sTW.filterFocus, "今年");
+  assert.equal(sTW.filterAll, "五年");
+  assert.equal(sTW.densityFocused, "今年");
+  assert.equal(sTW.densityAll, "五年");
+  assert.equal(sEN.filterFocus, "1Y");
+  assert.equal(sEN.filterAll, "5Y");
+  assert.equal(sEN.densityFocused, "1Y");
+  assert.equal(sEN.densityAll, "5Y");
+  assert.equal(sJA.filterFocus, "今年");
+  assert.equal(sJA.filterAll, "5年");
+  assert.equal(sJA.densityFocused, "今年");
+  assert.equal(sJA.densityAll, "5年");
+  assert.equal(sJA.focusModeBtn, "集中");
+  assert.equal(sJA.langJa, "日本語");
+  assert.ok(sCN.filterOptFocus && sTW.filterOptFocus && sEN.filterOptFocus);
+  assert.ok(sCN.focusModeBtn && sTW.focusModeBtn && sEN.focusModeBtn);
+  assert.ok(sCN.focusModeEnterTitle && sTW.focusModeEnterTitle && sEN.focusModeEnterTitle);
+  assert.ok(sCN.focusModeExitTitle && sTW.focusModeExitTitle && sEN.focusModeExitTitle);
+  assert.ok(sCN.cmdToggleFocusMode && sTW.cmdToggleFocusMode && sEN.cmdToggleFocusMode);
+  assert.ok(sCN.focusFooterHint && sTW.focusFooterHint && sEN.focusFooterHint);
+  assert.ok(sCN.focusFooterHintMobile && sTW.focusFooterHintMobile && sEN.focusFooterHintMobile);
   assert.ok(sCN.popoverFooterHint.includes("点击卡片外") && sCN.popoverFooterHintMobile.includes("×"));
   assert.ok(sTW.popoverFooterHint.includes("點擊卡片外") && sTW.popoverFooterHintMobile.includes("×"));
   assert.ok(sEN.popoverFooterHint.includes("click outside") && sEN.popoverFooterHintMobile.includes("×"));

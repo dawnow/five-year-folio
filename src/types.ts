@@ -1,4 +1,4 @@
-export type Locale = "zh-CN" | "zh-TW" | "en";
+export type Locale = "zh-CN" | "zh-TW" | "en" | "ja";
 
 export type LanguageSetting = "auto" | Locale;
 
@@ -8,7 +8,7 @@ export type EffectiveLayout = "compact-stacked" | "compact-split" | "large";
 
 export type HeatLevel = 0 | 1 | 2 | 3 | 4;
 
-export type YearFilter = "all" | "filled";
+export type YearFilter = "focus" | "all";
 
 export type LargeCellDensity = "focused" | "all";
 

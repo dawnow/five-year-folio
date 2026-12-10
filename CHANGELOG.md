@@ -8,6 +8,22 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.3.0] - 2026-12-09
+
+#### Added
+- **Independent Focus Writing Mode (`Zen`)**: Added a standalone toolbar toggle (and `Toggle focus writing mode` command) independent of Large and Compact layouts, hiding the calendar and other years to present a centered distraction-free editor with Live Preview / Source switching and auto-save. Supports continuous day browsing with `←` / `→` without stealing focus, `T` to jump to today, `Enter` to start editing, and `Esc` to exit.
+- **Japanese (`日本語`) support & `README.ja.md`**: Added full Japanese localization (auto-detected or selectable in settings) with Hobonichi-style parenthesized weekday headings (`## 2026 (水)`) in both the 366-day initializer and on-demand daily notes.
+
+#### Changed
+- **Unified `1Y | 5Y` filter across Compact and Large views**: Removed the `Filled` filter from Compact view and unified both views to `1Y | 5Y`; in Compact `1Y` mode, the single focus-year card expands automatically to fill the writing pane.
+- **Year-colored active toolbar tabs**: Top-right active toggles now follow the current year's Morandi palette with balanced contrast in both light and dark themes.
+- **Clearer open-note icon**: Replaced `external-link` with `file-symlink` across all views so opening the source Markdown note is no longer mistaken for a share action.
+
+#### Fixed
+- **Mobile read-mode task checkbox alignment**: Fixed checkboxes appearing shifted upward relative to card text after exiting edit mode.
+- **Windows horizontal scrollbar & duplicate tooltips**: Removed an unnecessary bottom horizontal scrollbar on Windows in Compact view, and cleaned up overlapping system tooltips on the heatmap legend, dots, buttons, and modals.
+- **Internal refinements**: Synced multilingual copy, README links, legacy settings compatibility, and unit tests.
+
 ### [0.2.2] - 2026-12-06
 
 #### Changed
@@ -62,6 +78,22 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.3.0] - 2026-12-09
+
+#### 新增（Added）
+- **独立「专注」写作模式**：右上角新增独立切换按钮（及「切换专注写作模式」命令），不受大格 / 紧凑布局影响，隐藏月历与其他年份，呈现居中纯净编辑卡片（支持实时预览 / 源码切换与自动保存）；支持用 `←` / `→` 连续浏览相邻日期而不误触输入，按 `T` 回到今天、`Enter` 进入编辑、`Esc` 退出。
+- **完整日语（日本語）支持与 `README.ja.md`**：新增日语界面文案与自动语言识别，并在「一键生成 366 天」及按需新建笔记时自动映射为贴近 Hobonichi 实体 5 年手账的括号星期标题（如 `## 2026 (水)`）。
+
+#### 优化（Changed）
+- **双视图统一为 `今年 | 五年`（英文 `1Y | 5Y`）**：精简移除紧凑视图的「已写」过滤档位，大格与紧凑视图统一为两档切换；紧凑视图切至「今年」时，右侧单卡自动铺展以提供更充裕的写作空间。
+- **右上角选中态联动当年主题色**：顶部切换栏与专注按钮的激活色同步跟随当前年份的莫兰迪色系，并兼顾亮/暗色主题下的清晰对比度。
+- **更换「打开原笔记」图标**：全插件统一由 `external-link` 更换为 `file-symlink`，避免被误认为「分享」按钮。
+
+#### 修复（Fixed）
+- **修复移动端阅读态待办圆圈偏上**：退出编辑后卡片内的待办复选框现与正文垂直居中对齐。
+- **修复 Windows 端多余底部滚动条与重复悬浮提示**：消除 Windows 紧凑月历底部的多余横向滚动条，并清理右下角图例及多处按钮/圆点上的双重系统提示浮窗。
+- **其他细节**：同步更新多语言文案与文档、旧配置兼容及单元测试。
 
 ### [0.2.2] - 2026-12-06
 

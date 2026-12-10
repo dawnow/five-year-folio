@@ -156,12 +156,7 @@ export function renderCompactMonthGrid(
     cls: "fyc-year-legend-wrap",
     attr: {
       tabindex: "0",
-      "aria-label": strings.heatLegendTitle(
-        focusYear,
-        heatmapThresholds[0],
-        heatmapThresholds[1],
-        heatmapThresholds[2]
-      ),
+      "aria-describedby": "fyc-compact-heat-tooltip",
     },
   });
 
@@ -177,7 +172,7 @@ export function renderCompactMonthGrid(
 
   const heatTooltip = legendWrap.createDiv({
     cls: `fyc-heat-tooltip fyc-year-slot-${focusSlot}`,
-    attr: { role: "tooltip" },
+    attr: { id: "fyc-compact-heat-tooltip", role: "tooltip" },
   });
   heatTooltip.createDiv({
     cls: "fyc-heat-tooltip-title",

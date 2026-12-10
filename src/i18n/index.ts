@@ -1,11 +1,12 @@
 import { formatChineseMonthDay, pad2 } from "../parser/dateUtils";
 import { Locale } from "../types";
-import { Strings, en, zhCN, zhTW } from "./locales";
+import { Strings, en, ja, zhCN, zhTW } from "./locales";
 
 const LOCALE_MAP: Record<Locale, Strings> = {
   "zh-CN": zhCN,
   "zh-TW": zhTW,
   en,
+  ja,
 };
 
 const MONTHS_EN = [
@@ -26,6 +27,7 @@ const MONTHS_EN = [
 const WEEKDAYS_ZH_CN = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
 const WEEKDAYS_ZH_TW = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"] as const;
 const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const WEEKDAYS_JA = ["(日)", "(月)", "(火)", "(水)", "(木)", "(金)", "(土)"] as const;
 
 let activeLocale: Locale = "zh-CN";
 
@@ -46,6 +48,9 @@ export function resolveLocale(raw?: string | null): Locale {
   }
   if (normalized === "zh" || normalized.startsWith("zh-")) {
     return "zh-CN";
+  }
+  if (normalized === "ja" || normalized.startsWith("ja-")) {
+    return "ja";
   }
   return "en";
 }
@@ -124,6 +129,7 @@ export function getLocalizedWeekday(
   const dayIdx = new Date(year, month - 1, day).getDay();
   if (locale === "en") return WEEKDAYS_EN[dayIdx];
   if (locale === "zh-TW") return WEEKDAYS_ZH_TW[dayIdx];
+  if (locale === "ja") return WEEKDAYS_JA[dayIdx];
   return WEEKDAYS_ZH_CN[dayIdx];
 }
 
@@ -136,6 +142,11 @@ export function getLocalizedWeekdayHeaders(
     return weekStartsOn === 1
       ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
       : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  }
+  if (locale === "ja") {
+    return weekStartsOn === 1
+      ? ["月", "火", "水", "木", "金", "土", "日"]
+      : ["日", "月", "火", "水", "木", "金", "土"];
   }
   if (style === "compact") {
     return weekStartsOn === 1

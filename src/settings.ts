@@ -235,6 +235,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
           .addOption("zh-CN", s.langZhCN)
           .addOption("zh-TW", s.langZhTW)
           .addOption("en", s.langEn)
+          .addOption("ja", s.langJa)
           .setValue(this.plugin.settings.language)
           .onChange(async (value) => {
             this.plugin.settings.language = value as LanguageSetting;
@@ -278,8 +279,8 @@ export class FiveYearSettingTab extends PluginSettingTab {
       .setDesc(s.settingYearFilterDesc)
       .addDropdown((dropdown) =>
         dropdown
+          .addOption("focus", s.filterOptFocus)
           .addOption("all", s.filterOptAll)
-          .addOption("filled", s.filterOptFilled)
           .setValue(this.plugin.settings.yearFilter)
           .onChange(async (value) => {
             this.plugin.settings.yearFilter = value as YearFilter;

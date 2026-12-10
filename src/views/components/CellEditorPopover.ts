@@ -123,7 +123,6 @@ export class CellEditorPopover {
   open(): void {
     activeDocument.body.querySelectorAll(".fyc-peek-backdrop, .fyc-popover").forEach((el) => el.remove());
 
-    const strings = t();
     const backdrop = activeDocument.body.createDiv({
       cls:
         this.options.enableBackdropBlur === false
@@ -135,10 +134,7 @@ export class CellEditorPopover {
     const card = backdrop.createDiv({ cls: "fyc-popover fyc-peek-card" });
     card.setAttr("role", "dialog");
     card.setAttr("aria-modal", "true");
-    card.setAttr(
-      "aria-label",
-      strings.popoverAriaLabel(formatMonthDay(this.options.month, this.options.day))
-    );
+    card.setAttr("aria-labelledby", "fyc-popover-dialog-title");
     this.rootEl = card;
 
     this.renderShell();
@@ -393,6 +389,7 @@ export class CellEditorPopover {
     titleGroup.createSpan({
       cls: "fyc-popover-date",
       text: formatMonthDay(this.options.month, this.options.day),
+      attr: { id: "fyc-popover-dialog-title" },
     });
 
     const actions = header.createDiv({ cls: "fyc-popover-header-actions" });
@@ -413,7 +410,7 @@ export class CellEditorPopover {
       cls: "fyc-icon-btn",
       attr: { type: "button", title: strings.openHeadingTitle },
     });
-    setIcon(openFileBtn, "external-link");
+    setIcon(openFileBtn, "file-symlink");
     openFileBtn.addEventListener("click", () => {
       if (this.isClosing) return;
       this.clearDebounce();

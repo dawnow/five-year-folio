@@ -105,6 +105,31 @@ export default class FiveYearCalendarPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "toggle-focus-mode",
+      name: t().cmdToggleFocusMode,
+      callback: () => {
+        const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO);
+        if (leaves.length === 0) {
+          void (async () => {
+            await this.activateView("tab");
+            const opened = this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO);
+            for (const leaf of opened) {
+              if (leaf.view instanceof FiveYearCalendarView) {
+                await leaf.view.setFocusWritingMode(true);
+              }
+            }
+          })();
+          return;
+        }
+        for (const leaf of leaves) {
+          if (leaf.view instanceof FiveYearCalendarView) {
+            void leaf.view.toggleFocusWritingMode();
+          }
+        }
+      },
+    });
+
     this.addSettingTab(new FiveYearSettingTab(this.app, this));
 
     this.app.workspace.onLayoutReady(async () => {
@@ -130,14 +155,15 @@ export default class FiveYearCalendarPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const loaded = (await this.loadData()) as Partial<FiveYearSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
-    if (this.settings.yearFilter !== "all" && this.settings.yearFilter !== "filled") {
+    if (this.settings.yearFilter !== "focus" && this.settings.yearFilter !== "all") {
       this.settings.yearFilter = "all";
     }
     if (
       this.settings.language !== "auto" &&
       this.settings.language !== "zh-CN" &&
       this.settings.language !== "zh-TW" &&
-      this.settings.language !== "en"
+      this.settings.language !== "en" &&
+      this.settings.language !== "ja"
     ) {
       this.settings.language = "auto";
     }

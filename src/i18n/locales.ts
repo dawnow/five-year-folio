@@ -6,6 +6,7 @@ export interface Strings {
   cmdOpenSidebar: string;
   cmdOpenToday: string;
   cmdCycleLayout: string;
+  cmdToggleFocusMode: string;
   noticePhoneCompactOnly: string;
   noticeLayoutSwitched: (label: string) => string;
 
@@ -16,8 +17,15 @@ export interface Strings {
   layoutCompactTitle: string;
   layoutLargeTitle: string;
 
+  filterFocus: string;
   filterAll: string;
-  filterFilled: string;
+  focusModeBtn: string;
+  focusModeEnterTitle: string;
+  focusModeExitTitle: string;
+  prevDay: string;
+  nextDay: string;
+  focusFooterHint: string;
+  focusFooterHintMobile: string;
   densityFocused: string;
   densityAll: string;
 
@@ -104,6 +112,7 @@ export interface Strings {
   langZhCN: string;
   langZhTW: string;
   langEn: string;
+  langJa: string;
   settingWeekStartsOnName: string;
   settingWeekStartsOnDesc: string;
   weekdayMonday: string;
@@ -115,8 +124,8 @@ export interface Strings {
   layoutOptLarge: string;
   settingYearFilterName: string;
   settingYearFilterDesc: string;
+  filterOptFocus: string;
   filterOptAll: string;
-  filterOptFilled: string;
   settingLargeDensityName: string;
   settingLargeDensityDesc: string;
   densityOptFocused: string;
@@ -172,6 +181,7 @@ export const zhCN: Strings = {
   cmdOpenSidebar: "在右侧边栏打开五年日记板",
   cmdOpenToday: "打开今日五年日记并定位当年标题",
   cmdCycleLayout: "切换五年日记板布局（自动 / 紧凑 / 大格）",
+  cmdToggleFocusMode: "切换专注写作模式",
   noticePhoneCompactOnly: "手机端固定使用紧凑视图",
   noticeLayoutSwitched: (label) => `五年日记板已切换为：${label}`,
 
@@ -182,10 +192,17 @@ export const zhCN: Strings = {
   layoutCompactTitle: "紧凑月历 + 侧边5年卡片",
   layoutLargeTitle: "大格子月历 + 浮层编辑",
 
-  filterAll: "5年",
-  filterFilled: "已写",
-  densityFocused: "聚焦",
-  densityAll: "全5年",
+  filterFocus: "今年",
+  filterAll: "五年",
+  focusModeBtn: "专注",
+  focusModeEnterTitle: "专注模式：隐藏月历与往年，居中纯粹写作",
+  focusModeExitTitle: "退出专注模式 (Esc)",
+  prevDay: "前一天",
+  nextDay: "后一天",
+  focusFooterHint: "自动保存 · 按 Esc 退出专注模式",
+  focusFooterHintMobile: "自动保存",
+  densityFocused: "今年",
+  densityAll: "五年",
 
   prevPeriod: "上一时段",
   nextPeriod: "下一时段",
@@ -262,11 +279,12 @@ export const zhCN: Strings = {
 
   headingLayoutDisplay: "布局与显示",
   settingLanguageName: "界面语言",
-  settingLanguageDesc: "默认跟随 Obsidian 界面语言，也可手动固定为简体中文、繁體中文或 English。",
+  settingLanguageDesc: "默认跟随 Obsidian 界面语言，也可手动固定为简体中文、繁體中文、English 或日本語。",
   langAuto: "跟随 Obsidian 语言",
   langZhCN: "简体中文",
   langZhTW: "繁體中文",
   langEn: "English",
+  langJa: "日本語",
   settingWeekStartsOnName: "每周起始日",
   settingWeekStartsOnDesc: "设置月历的第一列是周一还是周日。",
   weekdayMonday: "周一",
@@ -278,12 +296,12 @@ export const zhCN: Strings = {
   layoutOptLarge: "大格子月历",
   settingYearFilterName: "年份卡片过滤默认项",
   settingYearFilterDesc: "侧边 5 年卡片默认展示哪些年份。",
-  filterOptAll: "全部年份",
-  filterOptFilled: "仅已写年份",
+  filterOptFocus: "今年（仅当前年份）",
+  filterOptAll: "五年（全部年份）",
   settingLargeDensityName: "大格子显示密度",
-  settingLargeDensityDesc: "聚焦模式仅显示已写年份与当年入口；全五年模式固定显示全部五年条目。",
-  densityOptFocused: "聚焦（已写 + 当年）",
-  densityOptAll: "全五年展开",
+  settingLargeDensityDesc: "「今年」模式仅显示已写年份与当年入口；「五年」模式固定显示全部五年条目。",
+  densityOptFocused: "今年（已写 + 当年）",
+  densityOptAll: "五年（全五年展开）",
   settingHeatmapName: "字数热力分档阈值",
   settingHeatmapDesc: "用 3 个递增数字划分 L1–L4 颜色深浅，例如 40, 120, 260（分别对应简记、常规、详记、长篇上限）。",
   settingBlurName: "弹窗背景虚化",
@@ -339,6 +357,7 @@ export const zhTW: Strings = {
   cmdOpenSidebar: "在右側邊欄開啟五年日記板",
   cmdOpenToday: "開啟今日五年日記並定位當年標題",
   cmdCycleLayout: "切換五年日記板版面（自動 / 緊湊 / 大格）",
+  cmdToggleFocusMode: "切換專注寫作模式",
   noticePhoneCompactOnly: "手機端固定使用緊湊檢視",
   noticeLayoutSwitched: (label) => `五年日記板已切換為：${label}`,
 
@@ -349,10 +368,17 @@ export const zhTW: Strings = {
   layoutCompactTitle: "緊湊月曆 + 側邊5年卡片",
   layoutLargeTitle: "大格子月曆 + 浮層編輯",
 
-  filterAll: "5年",
-  filterFilled: "已寫",
-  densityFocused: "聚焦",
-  densityAll: "全5年",
+  filterFocus: "今年",
+  filterAll: "五年",
+  focusModeBtn: "專注",
+  focusModeEnterTitle: "專注模式：隱藏月曆與往年，置中純粹寫作",
+  focusModeExitTitle: "退出專注模式 (Esc)",
+  prevDay: "前一天",
+  nextDay: "後一天",
+  focusFooterHint: "自動儲存 · 按 Esc 退出專注模式",
+  focusFooterHintMobile: "自動儲存",
+  densityFocused: "今年",
+  densityAll: "五年",
 
   prevPeriod: "上一時段",
   nextPeriod: "下一時段",
@@ -429,11 +455,12 @@ export const zhTW: Strings = {
 
   headingLayoutDisplay: "版面與顯示",
   settingLanguageName: "介面語言",
-  settingLanguageDesc: "預設跟隨 Obsidian 介面語言，也可手動固定為簡體中文、繁體中文或 English。",
+  settingLanguageDesc: "預設跟隨 Obsidian 介面語言，也可手動固定為簡體中文、繁體中文、English 或日本語。",
   langAuto: "跟隨 Obsidian 語言",
   langZhCN: "简体中文",
   langZhTW: "繁體中文",
   langEn: "English",
+  langJa: "日本語",
   settingWeekStartsOnName: "每週起始日",
   settingWeekStartsOnDesc: "設定月曆的第一欄是週一還是週日。",
   weekdayMonday: "週一",
@@ -445,12 +472,12 @@ export const zhTW: Strings = {
   layoutOptLarge: "大格子月曆",
   settingYearFilterName: "年份卡片過濾預設項",
   settingYearFilterDesc: "側邊 5 年卡片預設顯示哪些年份。",
-  filterOptAll: "全部年份",
-  filterOptFilled: "僅已寫年份",
+  filterOptFocus: "今年（僅目前年份）",
+  filterOptAll: "五年（全部年份）",
   settingLargeDensityName: "大格子顯示密度",
-  settingLargeDensityDesc: "聚焦模式僅顯示已寫年份與當年入口；全五年模式固定顯示全部五年條目。",
-  densityOptFocused: "聚焦（已寫 + 當年）",
-  densityOptAll: "全五年展開",
+  settingLargeDensityDesc: "「今年」模式僅顯示已寫年份與當年入口；「五年」模式固定顯示全部五年條目。",
+  densityOptFocused: "今年（已寫 + 當年）",
+  densityOptAll: "五年（全五年展開）",
   settingHeatmapName: "字數熱力分檔閾值",
   settingHeatmapDesc: "用 3 個遞增數字劃分 L1–L4 顏色深淺，例如 40, 120, 260（分別對應簡記、常規、詳記、長篇上限）。",
   settingBlurName: "彈窗背景模糊",
@@ -506,6 +533,7 @@ export const en: Strings = {
   cmdOpenSidebar: "Open in right sidebar",
   cmdOpenToday: "Open today's note at current year",
   cmdCycleLayout: "Cycle layout (auto / compact / large)",
+  cmdToggleFocusMode: "Toggle focus writing mode",
   noticePhoneCompactOnly: "Compact view is always used on phones",
   noticeLayoutSwitched: (label) => `Layout switched to: ${label}`,
 
@@ -516,10 +544,17 @@ export const en: Strings = {
   layoutCompactTitle: "Compact calendar + 5-year cards",
   layoutLargeTitle: "Large month grid + peek editor",
 
+  filterFocus: "1Y",
   filterAll: "5Y",
-  filterFilled: "Filled",
-  densityFocused: "Focus",
-  densityAll: "All 5Y",
+  focusModeBtn: "Zen",
+  focusModeEnterTitle: "Focus writing mode: distraction-free centered editor",
+  focusModeExitTitle: "Exit focus writing mode (Esc)",
+  prevDay: "Previous day",
+  nextDay: "Next day",
+  focusFooterHint: "Auto-saves · press Esc to exit focus mode",
+  focusFooterHintMobile: "Auto-saves",
+  densityFocused: "1Y",
+  densityAll: "5Y",
 
   prevPeriod: "Previous period",
   nextPeriod: "Next period",
@@ -596,11 +631,12 @@ export const en: Strings = {
 
   headingLayoutDisplay: "Layout & display",
   settingLanguageName: "Interface language",
-  settingLanguageDesc: "Follows Obsidian's language by default, or lock to English, Simplified Chinese, or Traditional Chinese.",
+  settingLanguageDesc: "Follows Obsidian's language by default, or lock to English, Simplified Chinese, Traditional Chinese, or Japanese.",
   langAuto: "Follow Obsidian language",
   langZhCN: "简体中文",
   langZhTW: "繁體中文",
   langEn: "English",
+  langJa: "日本語",
   settingWeekStartsOnName: "Week starts on",
   settingWeekStartsOnDesc: "Choose whether month view starts on Monday or Sunday.",
   weekdayMonday: "Monday",
@@ -612,12 +648,12 @@ export const en: Strings = {
   layoutOptLarge: "Large month grid",
   settingYearFilterName: "Default year card filter",
   settingYearFilterDesc: "Which years to show by default in the 5-year cards panel.",
-  filterOptAll: "All years",
-  filterOptFilled: "Filled years only",
+  filterOptFocus: "1Y (current year only)",
+  filterOptAll: "5Y (all years)",
   settingLargeDensityName: "Large grid density",
-  settingLargeDensityDesc: "Focus shows filled years plus the current focus year; All 5Y always shows all five years.",
-  densityOptFocused: "Focus (filled + current)",
-  densityOptAll: "All 5 years",
+  settingLargeDensityDesc: "1Y shows filled years plus the current focus year; 5Y always shows all five years.",
+  densityOptFocused: "1Y (filled + current)",
+  densityOptAll: "5Y (all 5 years)",
   settingHeatmapName: "Word-count heatmap thresholds",
   settingHeatmapDesc: "Three ascending numbers dividing L1–L4 color intensity, e.g. 40, 120, 260.",
   settingBlurName: "Peek backdrop blur",
@@ -664,4 +700,181 @@ export const en: Strings = {
   onboardingInitBtn: "Generate 366 days",
   onboardingSettingsBtn: "Open settings",
   onboardingDismissTitle: "Dismiss guide",
+};
+
+export const ja: Strings = {
+  appName: "5年日記ボード",
+  ribbonOpenTitle: "5年日記ボードを開く",
+  statusBarAria: "5年日記ボードを開く",
+  cmdOpenMain: "5年日記ボードを開く",
+  cmdOpenSidebar: "右サイドバーで5年日記ボードを開く",
+  cmdOpenToday: "今日の日記を今年の項目位置で開く",
+  cmdCycleLayout: "レイアウトを切り替え（自動 / コンパクト / ワイド）",
+  cmdToggleFocusMode: "集中モードを切り替え",
+  noticePhoneCompactOnly: "スマートフォンではコンパクト表示のみ利用できます",
+  noticeLayoutSwitched: (label) => `レイアウトを切り替えました：${label}`,
+
+  layoutAuto: "自動",
+  layoutCompact: "コンパクト",
+  layoutLarge: "ワイド",
+  layoutAutoTitle: "ペイン幅に応じてコンパクト／ワイド表示を自動切替",
+  layoutCompactTitle: "コンパクト月間カレンダー + 5年カード",
+  layoutLargeTitle: "ワイド月間カレンダー + プレビュー編集",
+
+  filterFocus: "今年",
+  filterAll: "5年",
+  focusModeBtn: "集中",
+  focusModeEnterTitle: "集中モード：カレンダーや他年を隠し、中央エディタで執筆",
+  focusModeExitTitle: "集中モードを終了 (Esc)",
+  prevDay: "前日",
+  nextDay: "翌日",
+  focusFooterHint: "自動保存 · Esc で集中モードを終了",
+  focusFooterHintMobile: "自動保存",
+  densityFocused: "今年",
+  densityAll: "5年",
+
+  prevPeriod: "前の期間",
+  nextPeriod: "次の期間",
+  today: "今日",
+  yearMenuTriggerTitle: "クリックして5年間の年を切り替え",
+  yearMenuItem: (year) => `${year}年`,
+  openSettingsTitle: "プラグイン設定を開く",
+  doubleClickTodayTitle: "ダブルクリックで今日へ移動",
+
+  badgeThisYear: "今年",
+  badgeLastYear: "昨年",
+  dotFilledTitle: (year, chars) => `${year}年：${chars}文字`,
+  dotEmptyTitle: (year) => `${year}年：未記入`,
+
+  compactCellTitleFilled: (monthDay, year, chars) => `${monthDay} · ${year}年 ${chars}文字`,
+  compactCellTitleMissing: (monthDay, year) => `${monthDay} · ${year}年 未記入`,
+  compactCellTitleFuture: (monthDay) => `${monthDay} · 未来の日付`,
+  compactCellTitleEmpty: (monthDay, year) => `${monthDay} · ${year}年 記録なし`,
+
+  statsYearAndMonth: (yearFilled, yearTotal, monthFilled, monthTotal) =>
+    `今年 ${yearFilled}/${yearTotal}日 · 今月 ${monthFilled}/${monthTotal}日`,
+  missingDaysPill: (count) => `未記入 ${count}日`,
+  missingDaysTitleCompact: "クリックで未記入の日を新しい順に移動",
+  missingDaysTitleLarge: "クリックで未記入の日を新しい順にジャンプ",
+  missingDotTitle: (year) => `${year}年のこの日が未記入`,
+  heatLegendTitle: (year, t1, t2, t3) =>
+    `${year}年の文字数段階：≤${t1} / ≤${t2} / ≤${t3} / >${t3}文字`,
+  heatTooltipTitle: (year) => `${year}年の文字数段階`,
+  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3}文字`,
+  heatLess: "少",
+  heatMore: "多",
+  leapDayPillCompact: "02月29日 (うるう日)",
+  leapDayBtnLarge: "02月29日（うるう日）を表示／編集",
+  largeOpenNoteTitle: "ノートをエディタで開く",
+  largeEmptyFocusPrompt: "何か書く…",
+
+  openDayNoteTitle: "Obsidian エディタで当日のノートを開く",
+  yearsFilledProgress: (filled, total) => `${filled}/${total}年 記入済み`,
+  yearJumpHint: (year) => `⌘+クリックでノートの ## ${year} を開く`,
+  charCount: (chars) => `${chars}文字`,
+  charCountWithState: (chars, state) => `${chars}文字 · ${state}`,
+  cardPlaceholder: (year) => `クリックして ${year}年のこの日を書く…`,
+  stateSaving: "保存中…",
+  stateSaved: "保存済み",
+  stateAutoSaved: "自動保存済み",
+  stateEditing: "編集中…",
+  stateSaveFailed: "保存に失敗しました",
+  noticeSaveFailed: "保存に失敗しました。ファイルの権限を確認してください。",
+  showAllYears: (total) => `全${total}年を表示`,
+
+  popoverAriaLabel: (monthDay) => `${monthDay} 編集カード`,
+  toggleSourceModeTitle: "ソースモードに切り替え",
+  toggleLivePreviewTitle: "ライブプレビューに切り替え",
+  openHeadingTitle: "ノートの該当年の見出しを開く",
+  closeTitle: "閉じる (Esc)",
+  popoverFooterHint: "自動保存 · ⌘↵ / Esc / 枠外クリックで閉じる",
+  popoverFooterHintMobile: "自動保存 · 枠外タップまたは × で閉じる",
+  previewEmptyHint: "この日の記録はまだありません。右上の編集アイコンから書き始められます。",
+  otherYearsRefTitle: "同日の他の年の記録",
+  noticePopoverSaveFailed: "5年日記の保存に失敗しました。ファイルの権限を確認してください。",
+
+  imagePlaceholder: "[画像]",
+
+  settingFolderName: "5年日記フォルダ",
+  settingFolderDesc: "5年日記の Markdown ファイルを保存するルートフォルダ（例：Journal 26-30）。",
+  settingPatternName: "ファイルパス形式",
+  settingPatternDesc: "上記フォルダからの相対パス形式（.md なし）。MM・M・DD・D に対応（例：MM/MM月DD日 または MM-DD）。",
+  settingStartYearName: "開始年",
+  settingStartYearDesc: "5年日記の開始年（例：2026）。",
+  settingYearSpanName: "収録年数",
+  settingYearSpanDesc: "各ファイルに含める連続年数（デフォルト：5年）。",
+  settingHeadingLevelName: "年見出しレベル",
+  settingHeadingLevelDesc: "ファイル内の年セクションに使う Markdown 見出しレベル（デフォルト：## 2026）。",
+
+  headingLayoutDisplay: "レイアウトと表示",
+  settingLanguageName: "表示言語",
+  settingLanguageDesc: "デフォルトでは Obsidian の言語に追従します。简体中文・繁體中文・English・日本語から手動で固定もできます。",
+  langAuto: "Obsidian の言語に合わせる",
+  langZhCN: "简体中文",
+  langZhTW: "繁體中文",
+  langEn: "English",
+  langJa: "日本語",
+  settingWeekStartsOnName: "週の始まり",
+  settingWeekStartsOnDesc: "月間カレンダーの最初の列を月曜日または日曜日に設定します。",
+  weekdayMonday: "月曜日",
+  weekdaySunday: "日曜日",
+  settingLayoutModeName: "デフォルトのレイアウト",
+  settingLayoutModeDesc: "「自動」はペイン幅に応じてコンパクト表示とワイド表示をスムーズに切り替えます。",
+  layoutOptAuto: "自動（ペイン幅に合わせる）",
+  layoutOptCompact: "コンパクト月間 + 5年カード",
+  layoutOptLarge: "ワイド月間カレンダー",
+  settingYearFilterName: "デフォルトの年表示範囲",
+  settingYearFilterDesc: "サイドの5年カードパネルで初期表示する年を選択します。",
+  filterOptFocus: "今年（選択中の年のみ）",
+  filterOptAll: "5年（すべての年）",
+  settingLargeDensityName: "ワイド表示の密度",
+  settingLargeDensityDesc: "「今年」は記入済みの年と選択中の年を表示し、「5年」は常に5年すべてを表示します。",
+  densityOptFocused: "今年（記入済み + 当年）",
+  densityOptAll: "5年（5年すべて展開）",
+  settingHeatmapName: "文字数ヒートマップしきい値",
+  settingHeatmapDesc: "L1〜L4 の色の濃さを分ける昇順の数値3つ（例：40, 120, 260）。",
+  settingBlurName: "ポップオーバー背景ぼかし",
+  settingBlurDesc: "ワイド表示の編集ポップオーバー背面に軽いすりガラスぼかしを適用します。ハードウェアアクセラレーション無効時や旧端末ではオフにすると軽快になります。",
+
+  headingStartupSync: "起動と同期",
+  settingSyncName: "開いている日記の日付に追従",
+  settingSyncDesc: "エディタで5年日記ファイルを開いた際、カレンダーを自動でその日付に合わせます。",
+  settingStartupName: "起動時の自動アクション",
+  settingStartupDesc: "Templater などで今日の日記を自動オープンしている場合は「何もしない」のままにしてください。",
+  startupOptNone: "何もしない（既存スクリプト優先）",
+  startupOptCalendar: "5年日記ボードを開く",
+  startupOptTodayNote: "今日の日記を今年の項目位置で開く",
+  settingStatusBarName: "ステータスバーのショートカット",
+  settingStatusBarDesc: "右下のステータスバーに「5年日記ボード」ボタンを表示します。",
+  settingHotkeyName: "ボードを開くショートカットキー",
+  settingHotkeyDesc: (recommended) =>
+    `Obsidian のホットキー設定でショートカットを割り当てます（推奨：${recommended}）。他プラグインとの競合を避けられます。`,
+  settingHotkeyUnset: "未設定",
+  settingHotkeyBtn: "設定する",
+
+  settingInitAllName: "1年分（366日）の空日記を一括作成",
+  settingInitAllDesc:
+    "任意の日付をクリックして書き始めれば自動でファイルが作成されます（Templater 不要）。ほぼ日5年手帳のようにあらかじめ366日分のテンプレートを作りたい場合はこちらを実行してください（既存の日記は上書きされません）。",
+  settingInitAllBtn: "366日分を生成",
+
+  initModalTitle: "1年分（366日）の空日記を初期化",
+  initModalFolder: "保存先フォルダ",
+  initModalPattern: "ファイル名形式",
+  initModalYears: "収録年範囲",
+  initModalSafeNote:
+    "まだ存在しない日付ファイルのみを作成します。既存の日記は安全にスキップされ、変更や上書きは一切行われません。",
+  initModalCancel: "キャンセル",
+  initModalConfirm: "作成を開始",
+  initModalRunning: (done, total) => `作成中… ${done} / ${total}`,
+  initModalDoneNotice: (created, skipped) =>
+    `初期化完了：${created}件を新規作成し、既存の${skipped}件をスキップしました。`,
+  initModalErrorNotice: "空日記の作成に失敗しました。フォルダパスと権限を確認してください。",
+  vaultRootLabel: "保管庫ルート",
+
+  onboardingTitle: "5年日記ボードへようこそ",
+  onboardingDesc: (folder) =>
+    `フォルダ「${folder}」に5年日記がまだ見つかりませんでした。任意の日付をクリックしてすぐ書き始める（自動作成・Templater 不要）か、366日分のテンプレートを一括作成できます。`,
+  onboardingInitBtn: "366日分を生成",
+  onboardingSettingsBtn: "設定を開く",
+  onboardingDismissTitle: "案内を閉じる",
 };

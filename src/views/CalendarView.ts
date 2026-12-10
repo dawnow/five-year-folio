@@ -1,5 +1,10 @@
 import { Component, ItemView, Platform, WorkspaceLeaf, setIcon } from "obsidian";
-import { formatMonthLabel, formatYearLabel, t } from "../i18n";
+import {
+  formatMonthDay,
+  formatMonthLabel,
+  formatYearLabel,
+  t,
+} from "../i18n";
 import type FiveYearCalendarPlugin from "../main";
 import {
   clampDayToMonth,
@@ -17,6 +22,7 @@ import {
 } from "../types";
 import { CellEditorPopover } from "./components/CellEditorPopover";
 import { renderCompactMonthGrid } from "./components/CompactMonthGrid";
+import { FocusWritingController, renderFocusWritingPanel } from "./components/FocusWritingPanel";
 import { InitDaysModal } from "./components/InitDaysModal";
 import { renderLargeMonthGrid } from "./components/LargeMonthGrid";
 import { renderYearCardsPanel } from "./components/YearCardsPanel";
@@ -34,6 +40,7 @@ export class FiveYearCalendarView extends ItemView {
   private resizeRaf: number | null = null;
   private renderComponent: Component | null = null;
   private activePopover: CellEditorPopover | null = null;
+  private activeFocusPanel: FocusWritingController | null = null;
   private activeYearMenuEl: HTMLElement | null = null;
   private closeYearMenu: (() => void) | null = null;
 
@@ -41,6 +48,9 @@ export class FiveYearCalendarView extends ItemView {
   private pendingResizeRender = false;
   private scrollWorkspaceTopAfterRender = false;
   private onboardingDismissed = false;
+  private focusWritingMode = false;
+  private focusSourceMode = false;
+  private focusAutoFocusNextRender = true;
   private selectedDate: CalendarDate;
   private viewYear: number;
   private viewMonth: number;
@@ -98,6 +108,10 @@ export class FiveYearCalendarView extends ItemView {
       if (!entry) return;
       const nextWidth = Math.round(entry.contentRect.width);
       if (nextWidth <= 0) return;
+      if (this.focusWritingMode) {
+        this.containerWidth = nextWidth;
+        return;
+      }
       const prevLayout = this.getEffectiveLayoutForWidth(this.containerWidth);
       const nextLayout = this.getEffectiveLayoutForWidth(nextWidth);
       this.containerWidth = nextWidth;
@@ -132,6 +146,7 @@ export class FiveYearCalendarView extends ItemView {
   async onClose(): Promise<void> {
     this.closeYearMenuIfOpen();
     this.closePopover();
+    await this.flushFocusPanel();
     if (this.resizeRaf !== null) {
       window.cancelAnimationFrame(this.resizeRaf);
       this.resizeRaf = null;
@@ -163,6 +178,29 @@ export class FiveYearCalendarView extends ItemView {
     this.render();
   }
 
+  private async flushFocusPanel(): Promise<void> {
+    if (this.activeFocusPanel) {
+      const panel = this.activeFocusPanel;
+      this.activeFocusPanel = null;
+      await panel.flushAndDestroy();
+    }
+  }
+
+  async setFocusWritingMode(enabled: boolean): Promise<void> {
+    if (this.focusWritingMode === enabled) return;
+    await this.flushFocusPanel();
+    this.closePopover();
+    this.focusWritingMode = enabled;
+    this.focusAutoFocusNextRender = enabled;
+    this.render();
+  }
+
+  async toggleFocusWritingMode(): Promise<boolean> {
+    const next = !this.focusWritingMode;
+    await this.setFocusWritingMode(next);
+    return next;
+  }
+
   cycleLayoutMode(): LayoutMode {
     if (Platform.isPhone) {
       return "compact";
@@ -170,6 +208,15 @@ export class FiveYearCalendarView extends ItemView {
     const order: LayoutMode[] = ["auto", "compact", "large"];
     const next = order[(order.indexOf(this.layoutMode) + 1) % order.length];
     this.layoutMode = next;
+    if (this.focusWritingMode) {
+      void (async () => {
+        await this.flushFocusPanel();
+        this.closePopover();
+        this.focusWritingMode = false;
+        this.render();
+      })();
+      return next;
+    }
     this.closePopover();
     this.render();
     return next;
@@ -180,15 +227,22 @@ export class FiveYearCalendarView extends ItemView {
     if (this.selectedDate.month === month && this.selectedDate.day === safeDay) {
       return;
     }
-    this.selectedDate = {
-      year: this.focusYear,
-      month,
-      day: safeDay,
+    const applySelection = () => {
+      this.selectedDate = {
+        year: this.focusYear,
+        month,
+        day: safeDay,
+      };
+      this.viewYear = this.focusYear;
+      this.viewMonth = month;
+      this.closePopover();
+      this.render();
     };
-    this.viewYear = this.focusYear;
-    this.viewMonth = month;
-    this.closePopover();
-    this.render();
+    if (this.focusWritingMode && this.activeFocusPanel) {
+      void this.flushFocusPanel().then(applySelection);
+      return;
+    }
+    applySelection();
   }
 
   private getEffectiveLayoutForWidth(width: number): EffectiveLayout {
@@ -258,7 +312,10 @@ export class FiveYearCalendarView extends ItemView {
     this.render();
   }
 
-  private goToToday(): void {
+  private async goToTodayAsync(): Promise<void> {
+    if (this.focusWritingMode) {
+      await this.flushFocusPanel();
+    }
     this.closePopover();
     const today = getToday();
     const configuredYears = this.plugin.index.getConfiguredYears();
@@ -275,7 +332,14 @@ export class FiveYearCalendarView extends ItemView {
     this.render();
   }
 
-  private shiftSelectedDate(deltaDays: number): void {
+  private goToToday(): void {
+    void this.goToTodayAsync();
+  }
+
+  private async shiftSelectedDateAsync(deltaDays: number): Promise<void> {
+    if (this.focusWritingMode) {
+      await this.flushFocusPanel();
+    }
     this.closePopover();
     const next = shiftDate(this.selectedDate, deltaDays);
     this.selectedDate = next;
@@ -285,10 +349,16 @@ export class FiveYearCalendarView extends ItemView {
       this.focusYear = next.year;
     }
     this.render();
-    const selectedCell = this.contentEl.querySelector<HTMLElement>(
-      ".fyc-large-cell.is-selected, .fyc-compact-cell.is-selected"
-    );
-    selectedCell?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!this.focusWritingMode) {
+      const selectedCell = this.contentEl.querySelector<HTMLElement>(
+        ".fyc-large-cell.is-selected, .fyc-compact-cell.is-selected"
+      );
+      selectedCell?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  private shiftSelectedDate(deltaDays: number): void {
+    void this.shiftSelectedDateAsync(deltaDays);
   }
 
   private openSelectedForEdit(): void {
@@ -346,6 +416,37 @@ export class FiveYearCalendarView extends ItemView {
       ) {
         return;
       }
+    }
+
+    if (this.focusWritingMode) {
+      switch (evt.key) {
+        case "Escape":
+          evt.preventDefault();
+          void this.setFocusWritingMode(false);
+          break;
+        case "ArrowLeft":
+          evt.preventDefault();
+          void this.shiftSelectedDateAsync(-1);
+          break;
+        case "ArrowRight":
+          evt.preventDefault();
+          void this.shiftSelectedDateAsync(1);
+          break;
+        case "t":
+        case "T":
+          evt.preventDefault();
+          void this.goToTodayAsync();
+          break;
+        case "Enter": {
+          if (activeEl && (activeEl.tagName === "BUTTON" || activeEl.tagName === "A")) {
+            return;
+          }
+          evt.preventDefault();
+          this.activeFocusPanel?.focusEditor();
+          break;
+        }
+      }
+      return;
     }
 
     switch (evt.key) {
@@ -422,15 +523,22 @@ export class FiveYearCalendarView extends ItemView {
       }
       item.addEventListener("click", () => {
         this.closeYearMenuIfOpen();
-        this.focusYear = y;
-        this.viewYear = y;
-        this.selectedDate = {
-          year: y,
-          month: this.selectedDate.month,
-          day: clampDayToMonth(y, this.selectedDate.month, this.selectedDate.day),
+        const applyYear = () => {
+          this.focusYear = y;
+          this.viewYear = y;
+          this.selectedDate = {
+            year: y,
+            month: this.selectedDate.month,
+            day: clampDayToMonth(y, this.selectedDate.month, this.selectedDate.day),
+          };
+          this.closePopover();
+          this.render();
         };
-        this.closePopover();
-        this.render();
+        if (this.focusWritingMode && this.activeFocusPanel) {
+          void this.flushFocusPanel().then(applyYear);
+        } else {
+          applyYear();
+        }
       });
     }
 
@@ -478,6 +586,10 @@ export class FiveYearCalendarView extends ItemView {
 
   render(): void {
     this.closeYearMenuIfOpen();
+    if (this.activeFocusPanel) {
+      this.activeFocusPanel.destroyWithoutAwait();
+      this.activeFocusPanel = null;
+    }
     const root = this.contentEl;
     root.empty();
 
@@ -491,6 +603,40 @@ export class FiveYearCalendarView extends ItemView {
     const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
     const configuredYears = this.plugin.index.getConfiguredYears();
     const thresholds = this.plugin.settings.heatmapThresholds;
+
+    const focusSlot = getYearSlotIndex(this.focusYear, configuredYears);
+    for (let i = 0; i < 5; i++) {
+      root.removeClass(`fyc-focus-slot-${i}`);
+    }
+    root.addClass(`fyc-focus-slot-${focusSlot}`);
+
+    if (this.focusWritingMode) {
+      const autoFocus = this.focusAutoFocusNextRender;
+      this.focusAutoFocusNextRender = false;
+      root.dataset.layout = "focus-writing";
+      this.renderToolbar(root, effective, configuredYears, false);
+      this.renderOnboardingBanner(root);
+      const workspace = root.createDiv({ cls: "fyc-workspace is-focus-writing" });
+      this.activeFocusPanel = renderFocusWritingPanel(workspace, {
+        app: this.app,
+        index: this.plugin.index,
+        month: this.selectedDate.month,
+        day: this.selectedDate.day,
+        focusYear: this.focusYear,
+        configuredYears,
+        renderComponent: this.renderComponent,
+        initialSourceMode: this.focusSourceMode,
+        autoFocus,
+        onSourceModeChange: (sourceMode) => {
+          this.focusSourceMode = sourceMode;
+        },
+        onExitFocusMode: () => {
+          void this.setFocusWritingMode(false);
+        },
+      });
+      return;
+    }
+
     const mobileCardsFirst = effective === "compact-stacked" && Platform.isMobile;
 
     root.dataset.layout = effective;
@@ -699,24 +845,46 @@ export class FiveYearCalendarView extends ItemView {
 
     const prevBtn = periodStepper.createEl("button", {
       cls: "fyc-icon-btn",
-      attr: { type: "button", title: strings.prevPeriod },
+      attr: {
+        type: "button",
+        title: this.focusWritingMode ? strings.prevDay : strings.prevPeriod,
+      },
     });
     setIcon(prevBtn, "chevron-left");
-    prevBtn.addEventListener("click", () => this.navigatePeriod(-1));
+    prevBtn.addEventListener("click", () => {
+      if (this.focusWritingMode) {
+        void this.shiftSelectedDateAsync(-1);
+      } else {
+        this.navigatePeriod(-1);
+      }
+    });
+
+    const periodCenterText = this.focusWritingMode
+      ? formatMonthDay(this.selectedDate.month, this.selectedDate.day)
+      : subText;
 
     const periodSubEl = periodStepper.createSpan({
-      cls: "fyc-period-sub is-interactive",
-      text: subText,
+      cls: `fyc-period-sub is-interactive ${this.focusWritingMode ? "is-focus-date" : ""}`,
+      text: periodCenterText,
       attr: { title: strings.doubleClickTodayTitle },
     });
     bindDoubleTap(periodSubEl, () => this.goToToday());
 
     const nextBtn = periodStepper.createEl("button", {
       cls: "fyc-icon-btn",
-      attr: { type: "button", title: strings.nextPeriod },
+      attr: {
+        type: "button",
+        title: this.focusWritingMode ? strings.nextDay : strings.nextPeriod,
+      },
     });
     setIcon(nextBtn, "chevron-right");
-    nextBtn.addEventListener("click", () => this.navigatePeriod(1));
+    nextBtn.addEventListener("click", () => {
+      if (this.focusWritingMode) {
+        void this.shiftSelectedDateAsync(1);
+      } else {
+        this.navigatePeriod(1);
+      }
+    });
 
     const todayBtn = navGroup.createEl("button", {
       cls: "fyc-btn fyc-btn-subtle",
@@ -725,66 +893,81 @@ export class FiveYearCalendarView extends ItemView {
     });
     todayBtn.addEventListener("click", () => this.goToToday());
 
-    // Right: density or filter / layout switcher / settings shortcut
+    // Right: density or filter / layout switcher / independent focus writing mode / settings shortcut
     const controlsGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-controls-group" });
 
-    if (effective === "large") {
-      const densitySeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-      const densityOptions: Array<{ id: LargeCellDensity; label: string }> = [
-        { id: "focused", label: strings.densityFocused },
-        { id: "all", label: strings.densityAll },
-      ];
-      for (const item of densityOptions) {
-        const btn = densitySeg.createEl("button", {
-          cls: `fyc-seg-btn ${this.largeDensity === item.id ? "is-active" : ""}`,
-          text: item.label,
-          attr: { type: "button" },
-        });
-        btn.addEventListener("click", () => {
-          this.largeDensity = item.id;
-          this.closePopover();
-          this.render();
-        });
+    if (!this.focusWritingMode) {
+      if (effective === "large") {
+        const densitySeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+        const densityOptions: Array<{ id: LargeCellDensity; label: string }> = [
+          { id: "focused", label: strings.densityFocused },
+          { id: "all", label: strings.densityAll },
+        ];
+        for (const item of densityOptions) {
+          const btn = densitySeg.createEl("button", {
+            cls: `fyc-seg-btn ${this.largeDensity === item.id ? "is-active" : ""}`,
+            text: item.label,
+            attr: { type: "button" },
+          });
+          btn.addEventListener("click", () => {
+            this.largeDensity = item.id;
+            this.closePopover();
+            this.render();
+          });
+        }
+      } else {
+        const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+        const filterOptions: Array<{ id: YearFilter; label: string }> = [
+          { id: "focus", label: strings.filterFocus },
+          { id: "all", label: strings.filterAll },
+        ];
+        for (const item of filterOptions) {
+          const btn = filterSeg.createEl("button", {
+            cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
+            text: item.label,
+            attr: { type: "button" },
+          });
+          btn.addEventListener("click", () => {
+            this.yearFilter = item.id;
+            this.render();
+          });
+        }
       }
-    } else {
-      const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-      const filterOptions: Array<{ id: YearFilter; label: string }> = [
-        { id: "all", label: strings.filterAll },
-        { id: "filled", label: strings.filterFilled },
-      ];
-      for (const item of filterOptions) {
-        const btn = filterSeg.createEl("button", {
-          cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
-          text: item.label,
-          attr: { type: "button" },
-        });
-        btn.addEventListener("click", () => {
-          this.yearFilter = item.id;
-          this.render();
-        });
+
+      if (!Platform.isPhone) {
+        const layoutSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+        const layoutOptions: Array<{ id: LayoutMode; label: string; title: string }> = [
+          { id: "auto", label: strings.layoutAuto, title: strings.layoutAutoTitle },
+          { id: "compact", label: strings.layoutCompact, title: strings.layoutCompactTitle },
+          { id: "large", label: strings.layoutLarge, title: strings.layoutLargeTitle },
+        ];
+        for (const item of layoutOptions) {
+          const btn = layoutSeg.createEl("button", {
+            cls: `fyc-seg-btn ${this.layoutMode === item.id ? "is-active" : ""}`,
+            text: item.label,
+            attr: { type: "button", title: item.title },
+          });
+          btn.addEventListener("click", () => {
+            this.layoutMode = item.id;
+            this.closePopover();
+            this.render();
+          });
+        }
       }
     }
 
-    if (!Platform.isPhone) {
-      const layoutSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-      const layoutOptions: Array<{ id: LayoutMode; label: string; title: string }> = [
-        { id: "auto", label: strings.layoutAuto, title: strings.layoutAutoTitle },
-        { id: "compact", label: strings.layoutCompact, title: strings.layoutCompactTitle },
-        { id: "large", label: strings.layoutLarge, title: strings.layoutLargeTitle },
-      ];
-      for (const item of layoutOptions) {
-        const btn = layoutSeg.createEl("button", {
-          cls: `fyc-seg-btn ${this.layoutMode === item.id ? "is-active" : ""}`,
-          text: item.label,
-          attr: { type: "button", title: item.title },
-        });
-        btn.addEventListener("click", () => {
-          this.layoutMode = item.id;
-          this.closePopover();
-          this.render();
-        });
-      }
-    }
+    const focusBtn = controlsGroup.createEl("button", {
+      cls: `fyc-btn fyc-focus-mode-btn ${this.focusWritingMode ? "is-active" : ""}`,
+      text: strings.focusModeBtn,
+      attr: {
+        type: "button",
+        "aria-pressed": String(this.focusWritingMode),
+        title: this.focusWritingMode ? strings.focusModeExitTitle : strings.focusModeEnterTitle,
+      },
+    });
+    focusBtn.addEventListener("click", () => {
+      void this.toggleFocusWritingMode();
+    });
 
     const settingsBtn = controlsGroup.createEl("button", {
       cls: "fyc-icon-btn fyc-settings-btn",
