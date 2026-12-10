@@ -8,6 +8,12 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.3.1] - 2026-12-10
+
+#### Changed
+- **Obsidian 1.13.0+ declarative settings search (`getSettingDefinitions`)**: Plugin settings are now indexed and searchable directly in Obsidian's global settings search on 1.13.0+, while keeping full compatibility with Obsidian 1.7.2–1.12.x.
+- **Scoped diary folder indexing**: Indexing and folder auto-completion now traverse only the configured diary folder tree instead of enumerating all files across the entire vault, improving startup performance on large vaults and clearing the Vault Enumeration notice.
+
 ### [0.3.0] - 2026-12-09
 
 #### Added
@@ -78,6 +84,12 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.3.1] - 2026-12-10
+
+#### 优化（Changed）
+- **适配 Obsidian 1.13.0+ 声明式设置与全局搜索（`getSettingDefinitions`）**：本插件的所有设置项现可在 Obsidian 1.13.0+ 设置弹窗顶部搜索框中直接搜索直达，同时兼容旧版本（1.7.2–1.12.x）平滑回退，并清零社区审核源码检查全部 Warning。
+- **收窄仓库扫描范围，避免全库枚举**：索引构建与文件夹补全改为仅遍历配置的日记目录或从根目录按文件夹层级读取，不再调用全库文件枚举接口，提升大库启动效率并消除权限提示。
 
 ### [0.3.0] - 2026-12-09
 

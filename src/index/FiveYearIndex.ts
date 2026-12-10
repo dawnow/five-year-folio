@@ -16,6 +16,23 @@ import {
 import { getConfiguredYears } from "../settings";
 import { CalendarDate, DayEntry, FiveYearSettings, YearFilter } from "../types";
 
+function collectMarkdownFiles(root: TFolder): TFile[] {
+  const result: TFile[] = [];
+  const stack: TFolder[] = [root];
+  while (stack.length > 0) {
+    const folder = stack.pop();
+    if (!folder) continue;
+    for (const child of folder.children) {
+      if (child instanceof TFolder) {
+        stack.push(child);
+      } else if (child instanceof TFile && child.extension === "md") {
+        result.push(child);
+      }
+    }
+  }
+  return result;
+}
+
 export class FiveYearIndex {
   private app: App;
   private getSettings: () => FiveYearSettings;
@@ -100,7 +117,11 @@ export class FiveYearIndex {
     const nextEntries = new Map<string, DayEntry>();
     const nextFilePathToKey = new Map<string, string>();
 
-    const markdownFiles = this.app.vault.getMarkdownFiles();
+    const trimmedFolder = settings.folderPath.trim();
+    const rootAf = trimmedFolder
+      ? this.app.vault.getAbstractFileByPath(normalizePath(trimmedFolder))
+      : this.app.vault.getRoot();
+    const markdownFiles = rootAf instanceof TFolder ? collectMarkdownFiles(rootAf) : [];
     for (const file of markdownFiles) {
       const parsed = parseMonthDayFromPath(file.path, settings.folderPath, settings.filePattern);
       if (!parsed) continue;

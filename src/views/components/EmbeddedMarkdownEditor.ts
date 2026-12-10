@@ -117,7 +117,7 @@ function resolveScrollableEditorCtor(app: App, file: TFile | null): ScrollableEd
 
     const dummyFile: EmbedFileLike =
       file ??
-      app.vault.getMarkdownFiles()[0] ?? {
+      app.workspace.getActiveFile() ?? {
         path: "",
         extension: "md",
         basename: "note",

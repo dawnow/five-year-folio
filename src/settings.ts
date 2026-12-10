@@ -1,4 +1,13 @@
-import { AbstractInputSuggest, App, Platform, PluginSettingTab, Setting, TFolder } from "obsidian";
+import {
+  AbstractInputSuggest,
+  App,
+  Platform,
+  PluginSettingTab,
+  Setting,
+  SettingDefinitionItem,
+  TFolder,
+  requireApiVersion,
+} from "obsidian";
 import { t } from "./i18n";
 import { parseHeatmapThresholds } from "./parser/dateUtils";
 import {
@@ -51,10 +60,16 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
   getSuggestions(query: string): TFolder[] {
     const lower = query.toLowerCase().trim();
     const folders: TFolder[] = [];
-    for (const file of this.app.vault.getAllLoadedFiles()) {
-      if (file instanceof TFolder) {
-        if (!lower || file.path.toLowerCase().includes(lower)) {
-          folders.push(file);
+    const stack: TFolder[] = [this.app.vault.getRoot()];
+    while (stack.length > 0) {
+      const current = stack.pop();
+      if (!current) continue;
+      if (!lower || current.path.toLowerCase().includes(lower)) {
+        folders.push(current);
+      }
+      for (const child of current.children) {
+        if (child instanceof TFolder) {
+          stack.push(child);
         }
       }
     }
@@ -136,7 +151,370 @@ export class FiveYearSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const s = t();
+    return [
+      {
+        name: s.settingFolderName,
+        desc: s.settingFolderDesc,
+        control: {
+          type: "folder",
+          key: "folderPath",
+          placeholder: "Journal 26-30",
+          includeRoot: true,
+        },
+      },
+      {
+        name: s.settingPatternName,
+        desc: s.settingPatternDesc,
+        control: {
+          type: "text",
+          key: "filePattern",
+          placeholder: "MM/MM月DD日",
+        },
+      },
+      {
+        name: s.settingInitAllName,
+        desc: s.settingInitAllDesc,
+        render: (setting) => {
+          setting.addButton((button) =>
+            button
+              .setButtonText(s.settingInitAllBtn)
+              .setCta()
+              .onClick(() => {
+                new InitDaysModal(this.app, this.plugin).open();
+              })
+          );
+        },
+      },
+      {
+        name: s.settingStartYearName,
+        desc: s.settingStartYearDesc,
+        control: {
+          type: "number",
+          key: "startYear",
+          placeholder: "2026",
+          min: 1970,
+          max: 2100,
+          step: 1,
+        },
+      },
+      {
+        name: s.settingYearSpanName,
+        desc: s.settingYearSpanDesc,
+        control: {
+          type: "slider",
+          key: "yearSpan",
+          min: 2,
+          max: 10,
+          step: 1,
+        },
+      },
+      {
+        name: s.settingHeadingLevelName,
+        desc: s.settingHeadingLevelDesc,
+        control: {
+          type: "dropdown",
+          key: "headingLevel",
+          options: {
+            "1": "H1 (#)",
+            "2": "H2 (##)",
+            "3": "H3 (###)",
+          },
+        },
+      },
+      {
+        type: "group",
+        heading: s.headingLayoutDisplay,
+        items: [
+          {
+            name: s.settingLanguageName,
+            desc: s.settingLanguageDesc,
+            control: {
+              type: "dropdown",
+              key: "language",
+              options: {
+                auto: s.langAuto,
+                "zh-CN": s.langZhCN,
+                "zh-TW": s.langZhTW,
+                en: s.langEn,
+                ja: s.langJa,
+              },
+            },
+          },
+          {
+            name: s.settingWeekStartsOnName,
+            desc: s.settingWeekStartsOnDesc,
+            control: {
+              type: "dropdown",
+              key: "weekStartsOn",
+              options: {
+                "1": s.weekdayMonday,
+                "0": s.weekdaySunday,
+              },
+            },
+          },
+          {
+            name: s.settingLayoutModeName,
+            desc: s.settingLayoutModeDesc,
+            control: {
+              type: "dropdown",
+              key: "layoutMode",
+              options: {
+                auto: s.layoutOptAuto,
+                compact: s.layoutOptCompact,
+                large: s.layoutOptLarge,
+              },
+            },
+          },
+          {
+            name: s.settingYearFilterName,
+            desc: s.settingYearFilterDesc,
+            control: {
+              type: "dropdown",
+              key: "yearFilter",
+              options: {
+                focus: s.filterOptFocus,
+                all: s.filterOptAll,
+              },
+            },
+          },
+          {
+            name: s.settingLargeDensityName,
+            desc: s.settingLargeDensityDesc,
+            control: {
+              type: "dropdown",
+              key: "largeCellDensity",
+              options: {
+                focused: s.densityOptFocused,
+                all: s.densityOptAll,
+              },
+            },
+          },
+          {
+            name: s.settingHeatmapName,
+            desc: s.settingHeatmapDesc,
+            control: {
+              type: "text",
+              key: "heatmapThresholds",
+              placeholder: "40, 120, 260",
+            },
+          },
+          {
+            name: s.settingBlurName,
+            desc: s.settingBlurDesc,
+            control: {
+              type: "toggle",
+              key: "peekBackdropBlur",
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: s.headingStartupSync,
+        items: [
+          {
+            name: s.settingSyncName,
+            desc: s.settingSyncDesc,
+            control: {
+              type: "toggle",
+              key: "syncWithActiveFile",
+            },
+          },
+          {
+            name: s.settingStartupName,
+            desc: s.settingStartupDesc,
+            control: {
+              type: "dropdown",
+              key: "startupAction",
+              options: {
+                none: s.startupOptNone,
+                "open-calendar": s.startupOptCalendar,
+                "open-today-note": s.startupOptTodayNote,
+              },
+            },
+          },
+          {
+            name: s.settingStatusBarName,
+            desc: s.settingStatusBarDesc,
+            control: {
+              type: "toggle",
+              key: "showStatusBarItem",
+            },
+          },
+          {
+            name: s.settingHotkeyName,
+            desc: s.settingHotkeyDesc(Platform.isMacOS ? "⌘ ⇧ Y" : "Ctrl + Shift + Y"),
+            render: (setting) => {
+              this.renderHotkeyControl(setting, s);
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  getControlValue(key: string): unknown {
+    const settings = this.plugin.settings;
+    switch (key) {
+      case "folderPath":
+        return settings.folderPath;
+      case "filePattern":
+        return settings.filePattern;
+      case "startYear":
+        return settings.startYear;
+      case "yearSpan":
+        return settings.yearSpan;
+      case "headingLevel":
+        return String(settings.headingLevel);
+      case "language":
+        return settings.language;
+      case "weekStartsOn":
+        return String(settings.weekStartsOn);
+      case "layoutMode":
+        return settings.layoutMode;
+      case "yearFilter":
+        return settings.yearFilter;
+      case "largeCellDensity":
+        return settings.largeCellDensity;
+      case "heatmapThresholds":
+        return settings.heatmapThresholds.join(", ");
+      case "peekBackdropBlur":
+        return settings.peekBackdropBlur;
+      case "syncWithActiveFile":
+        return settings.syncWithActiveFile;
+      case "startupAction":
+        return settings.startupAction;
+      case "showStatusBarItem":
+        return settings.showStatusBarItem;
+      default:
+        return undefined;
+    }
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const settings = this.plugin.settings;
+    switch (key) {
+      case "folderPath":
+        settings.folderPath = typeof value === "string" ? value.trim() : "";
+        await this.plugin.saveSettings({ rebuildIndex: true });
+        break;
+      case "filePattern":
+        settings.filePattern =
+          typeof value === "string" && value.trim() ? value.trim() : "MM/MM月DD日";
+        await this.plugin.saveSettings({ rebuildIndex: true });
+        break;
+      case "startYear": {
+        const parsed =
+          typeof value === "number"
+            ? value
+            : typeof value === "string"
+              ? Number.parseInt(value, 10)
+              : Number.NaN;
+        if (!Number.isNaN(parsed) && parsed >= 1970 && parsed <= 2100) {
+          settings.startYear = parsed;
+          await this.plugin.saveSettings({ rebuildIndex: true });
+        }
+        break;
+      }
+      case "yearSpan":
+        if (typeof value === "number" && value >= 2 && value <= 10) {
+          settings.yearSpan = value;
+          await this.plugin.saveSettings({ rebuildIndex: true });
+        }
+        break;
+      case "headingLevel": {
+        const parsed = typeof value === "string" ? Number.parseInt(value, 10) : 2;
+        settings.headingLevel = Number.isNaN(parsed) ? 2 : parsed;
+        await this.plugin.saveSettings({ rebuildIndex: true });
+        break;
+      }
+      case "language":
+        if (typeof value === "string") {
+          settings.language = value as LanguageSetting;
+          this.plugin.applyLocale();
+          await this.plugin.saveSettings({ refreshViews: true, refreshStatusBar: true });
+          if (requireApiVersion("1.13.0")) {
+            this.update();
+          }
+        }
+        break;
+      case "weekStartsOn":
+        settings.weekStartsOn = value === "0" ? 0 : 1;
+        await this.plugin.saveSettings({ refreshViews: true });
+        break;
+      case "layoutMode":
+        if (typeof value === "string") {
+          settings.layoutMode = value as LayoutMode;
+          await this.plugin.saveSettings({ refreshViews: true });
+        }
+        break;
+      case "yearFilter":
+        if (typeof value === "string") {
+          settings.yearFilter = value as YearFilter;
+          await this.plugin.saveSettings({ refreshViews: true });
+        }
+        break;
+      case "largeCellDensity":
+        if (typeof value === "string") {
+          settings.largeCellDensity = value as LargeCellDensity;
+          await this.plugin.saveSettings({ refreshViews: true });
+        }
+        break;
+      case "heatmapThresholds":
+        if (typeof value === "string") {
+          const parsed = parseHeatmapThresholds(value);
+          if (parsed) {
+            settings.heatmapThresholds = parsed;
+            await this.plugin.saveSettings({ refreshViews: true });
+          }
+        }
+        break;
+      case "peekBackdropBlur":
+        settings.peekBackdropBlur = Boolean(value);
+        await this.plugin.saveSettings();
+        break;
+      case "syncWithActiveFile":
+        settings.syncWithActiveFile = Boolean(value);
+        await this.plugin.saveSettings();
+        break;
+      case "startupAction":
+        if (typeof value === "string") {
+          settings.startupAction = value as StartupAction;
+          await this.plugin.saveSettings();
+        }
+        break;
+      case "showStatusBarItem":
+        settings.showStatusBarItem = Boolean(value);
+        await this.plugin.saveSettings({ refreshStatusBar: true });
+        break;
+    }
+  }
+
+  private renderHotkeyControl(setting: Setting, s = t()): void {
+    const hotkeys = getCommandHotkeys(this.app, `${this.plugin.manifest.id}:open-board`);
+    const badgesEl = setting.controlEl.createDiv({ cls: "fyc-hotkey-badges" });
+    if (hotkeys.length > 0) {
+      for (const hk of hotkeys) {
+        badgesEl.createSpan({ cls: "setting-hotkey", text: formatHotkeyLabel(hk) });
+      }
+    } else {
+      badgesEl.createSpan({ cls: "fyc-hotkey-unset", text: s.settingHotkeyUnset });
+    }
+
+    setting.addButton((btn) =>
+      btn.setButtonText(s.settingHotkeyBtn).onClick(() => {
+        openHotkeysSettingsFiltered(this.app, this.plugin.manifest.name);
+      })
+    );
+  }
+
   display(): void {
+    this.renderLegacyDisplay();
+  }
+
+  private renderLegacyDisplay(): void {
     const { containerEl } = this;
     containerEl.empty();
     const s = t();
@@ -241,7 +619,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
             this.plugin.settings.language = value as LanguageSetting;
             this.plugin.applyLocale();
             await this.plugin.saveSettings({ refreshViews: true, refreshStatusBar: true });
-            this.display();
+            this.renderLegacyDisplay();
           })
       );
 
@@ -369,21 +747,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
     const hotkeySetting = new Setting(containerEl)
       .setName(s.settingHotkeyName)
       .setDesc(s.settingHotkeyDesc(recommendedHotkey));
-
-    const hotkeys = getCommandHotkeys(this.app, `${this.plugin.manifest.id}:open-board`);
-    const badgesEl = hotkeySetting.controlEl.createDiv({ cls: "fyc-hotkey-badges" });
-    if (hotkeys.length > 0) {
-      for (const hk of hotkeys) {
-        badgesEl.createSpan({ cls: "setting-hotkey", text: formatHotkeyLabel(hk) });
-      }
-    } else {
-      badgesEl.createSpan({ cls: "fyc-hotkey-unset", text: s.settingHotkeyUnset });
-    }
-
-    hotkeySetting.addButton((btn) =>
-      btn.setButtonText(s.settingHotkeyBtn).onClick(() => {
-        openHotkeysSettingsFiltered(this.app, this.plugin.manifest.name);
-      })
-    );
+    this.renderHotkeyControl(hotkeySetting, s);
   }
 }
