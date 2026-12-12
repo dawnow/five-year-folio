@@ -7,8 +7,17 @@ import {
   SettingDefinitionItem,
   TFolder,
   requireApiVersion,
+  setIcon,
 } from "obsidian";
 import { t } from "./i18n";
+import {
+  YEAR_COLOR_PALETTE,
+  YearColorId,
+  applyYearColorCssVars,
+  getDefaultYearColors,
+  isDefaultYearColors,
+  resolveYearColors,
+} from "./palette";
 import { parseHeatmapThresholds } from "./parser/dateUtils";
 import {
   FiveYearSettings,
@@ -31,7 +40,9 @@ export const DEFAULT_SETTINGS: FiveYearSettings = {
   layoutMode: "auto",
   yearFilter: "all",
   largeCellDensity: "focused",
+  editorMode: "live-preview",
   heatmapThresholds: [40, 120, 260],
+  yearColors: getDefaultYearColors(5),
   peekBackdropBlur: true,
   language: "auto",
   syncWithActiveFile: true,
@@ -145,10 +156,15 @@ function openHotkeysSettingsFiltered(app: App, query: string): void {
 
 export class FiveYearSettingTab extends PluginSettingTab {
   plugin: FiveYearCalendarPlugin;
+  private selectedColorSlotIndex = 0;
+  private refreshYearColorsUI: (() => void) | null = null;
 
   constructor(app: App, plugin: FiveYearCalendarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
+    if (requireApiVersion("1.11.0")) {
+      this.icon = "book-open-text";
+    }
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
@@ -292,12 +308,31 @@ export class FiveYearSettingTab extends PluginSettingTab {
             },
           },
           {
+            name: s.settingEditorModeName,
+            desc: s.settingEditorModeDesc,
+            control: {
+              type: "dropdown",
+              key: "editorMode",
+              options: {
+                "live-preview": s.editorModeLivePreview,
+                source: s.editorModeSource,
+              },
+            },
+          },
+          {
             name: s.settingHeatmapName,
             desc: s.settingHeatmapDesc,
             control: {
               type: "text",
               key: "heatmapThresholds",
               placeholder: "40, 120, 260",
+            },
+          },
+          {
+            name: s.settingYearColorsName,
+            desc: s.settingYearColorsDesc,
+            render: (setting) => {
+              this.renderYearColorsControl(setting, s);
             },
           },
           {
@@ -378,6 +413,8 @@ export class FiveYearSettingTab extends PluginSettingTab {
         return settings.yearFilter;
       case "largeCellDensity":
         return settings.largeCellDensity;
+      case "editorMode":
+        return settings.editorMode;
       case "heatmapThresholds":
         return settings.heatmapThresholds.join(", ");
       case "peekBackdropBlur":
@@ -415,13 +452,16 @@ export class FiveYearSettingTab extends PluginSettingTab {
         if (!Number.isNaN(parsed) && parsed >= 1970 && parsed <= 2100) {
           settings.startYear = parsed;
           await this.plugin.saveSettings({ rebuildIndex: true });
+          this.refreshYearColorsUI?.();
         }
         break;
       }
       case "yearSpan":
         if (typeof value === "number" && value >= 2 && value <= 10) {
           settings.yearSpan = value;
+          settings.yearColors = resolveYearColors(settings.yearColors, value);
           await this.plugin.saveSettings({ rebuildIndex: true });
+          this.refreshYearColorsUI?.();
         }
         break;
       case "headingLevel": {
@@ -462,6 +502,12 @@ export class FiveYearSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings({ refreshViews: true });
         }
         break;
+      case "editorMode":
+        if (value === "live-preview" || value === "source") {
+          settings.editorMode = value;
+          await this.plugin.saveSettings({ refreshViews: true });
+        }
+        break;
       case "heatmapThresholds":
         if (typeof value === "string") {
           const parsed = parseHeatmapThresholds(value);
@@ -490,6 +536,125 @@ export class FiveYearSettingTab extends PluginSettingTab {
         await this.plugin.saveSettings({ refreshStatusBar: true });
         break;
     }
+  }
+
+  private renderYearColorsControl(setting: Setting, s = t()): void {
+    setting.settingEl.addClass("fyc-year-colors-setting");
+
+    let resetButtonEl: HTMLButtonElement | null = null;
+    setting.addButton((button) => {
+      resetButtonEl = button.buttonEl;
+      button.setButtonText(s.settingYearColorsReset).onClick(async () => {
+        const years = getConfiguredYears(this.plugin.settings);
+        this.plugin.settings.yearColors = getDefaultYearColors(years.length);
+        renderPanel();
+        await this.plugin.saveSettings({ refreshViews: true });
+      });
+    });
+
+    const panel = setting.settingEl.createDiv({ cls: "fyc-year-colors-panel" });
+
+    const renderPanel = (): void => {
+      const years = getConfiguredYears(this.plugin.settings);
+      const assigned = resolveYearColors(this.plugin.settings.yearColors, years.length);
+      this.selectedColorSlotIndex = Math.min(
+        Math.max(0, this.selectedColorSlotIndex),
+        years.length - 1
+      );
+
+      applyYearColorCssVars(setting.settingEl, assigned, years.length);
+      if (resetButtonEl) {
+        resetButtonEl.disabled = isDefaultYearColors(assigned, years.length);
+      }
+
+      panel.empty();
+
+      const yearsRow = panel.createDiv({ cls: "fyc-yc-years" });
+      years.forEach((year, idx) => {
+        const colorId = assigned[idx];
+        const isActive = idx === this.selectedColorSlotIndex;
+        const yearBtn = yearsRow.createEl("button", {
+          cls: `fyc-yc-year-pill fyc-year-slot-${idx} ${isActive ? "is-active" : ""}`,
+          attr: {
+            type: "button",
+            "aria-pressed": String(isActive),
+            title: `${year} · ${s.paletteColorNames[colorId]}`,
+          },
+        });
+        yearBtn.createSpan({ cls: "fyc-yc-year-dot" });
+        yearBtn.createSpan({ cls: "fyc-yc-year-num", text: String(year) });
+        yearBtn.addEventListener("click", () => {
+          this.selectedColorSlotIndex = idx;
+          renderPanel();
+        });
+      });
+
+      const activeSlot = this.selectedColorSlotIndex;
+      const activeYear = years[activeSlot];
+      const currentColorId = assigned[activeSlot];
+      panel.createDiv({
+        cls: "fyc-yc-prompt",
+        text: s.settingYearColorsEditing(activeYear, s.paletteColorNames[currentColorId]),
+      });
+
+      const usedByOtherYears = new Map<YearColorId, number>();
+      for (let idx = 0; idx < years.length; idx++) {
+        if (idx !== activeSlot) {
+          usedByOtherYears.set(assigned[idx], years[idx]);
+        }
+      }
+
+      const grid = panel.createDiv({ cls: "fyc-yc-grid" });
+
+      for (const def of YEAR_COLOR_PALETTE) {
+        const isSelected = def.id === currentColorId;
+        const ownerYear = usedByOtherYears.get(def.id);
+        const isLocked = ownerYear !== undefined;
+        const colorLabel = s.paletteColorNames[def.id];
+
+        const swatchBtn = grid.createEl("button", {
+          cls: [
+            "fyc-yc-swatch",
+            `fyc-palette-${def.id}`,
+            isSelected ? "is-selected" : "",
+            isLocked ? "is-locked" : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          attr: {
+            type: "button",
+            title: isLocked ? s.settingYearColorsUsedBy(ownerYear) : colorLabel,
+          },
+        });
+        swatchBtn.disabled = isLocked;
+        swatchBtn.createSpan({ cls: "fyc-yc-swatch-dot" });
+        swatchBtn.createSpan({ cls: "fyc-yc-swatch-label", text: colorLabel });
+
+        if (isSelected) {
+          const checkEl = swatchBtn.createSpan({ cls: "fyc-yc-swatch-check" });
+          setIcon(checkEl, "check");
+        } else if (isLocked) {
+          swatchBtn.createSpan({
+            cls: "fyc-yc-swatch-owner",
+            text: String(ownerYear).slice(-2),
+          });
+        }
+
+        if (!isLocked) {
+          swatchBtn.addEventListener("click", () => {
+            if (isSelected) return;
+            const next = [...assigned];
+            next[activeSlot] = def.id;
+            this.plugin.settings.yearColors = resolveYearColors(next, years.length);
+            renderPanel();
+            void this.plugin.saveSettings({ refreshViews: true });
+          });
+        }
+      }
+    };
+
+    this.refreshYearColorsUI = renderPanel;
+    renderPanel();
   }
 
   private renderHotkeyControl(setting: Setting, s = t()): void {
@@ -570,6 +735,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
             if (!Number.isNaN(parsed) && parsed >= 1970 && parsed <= 2100) {
               this.plugin.settings.startYear = parsed;
               await this.plugin.saveSettings({ rebuildIndex: true });
+              this.refreshYearColorsUI?.();
             }
           })
       );
@@ -583,7 +749,12 @@ export class FiveYearSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.yearSpan)
           .onChange(async (value) => {
             this.plugin.settings.yearSpan = value;
+            this.plugin.settings.yearColors = resolveYearColors(
+              this.plugin.settings.yearColors,
+              value
+            );
             await this.plugin.saveSettings({ rebuildIndex: true });
+            this.refreshYearColorsUI?.();
           })
       );
 
@@ -681,6 +852,20 @@ export class FiveYearSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName(s.settingEditorModeName)
+      .setDesc(s.settingEditorModeDesc)
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("live-preview", s.editorModeLivePreview)
+          .addOption("source", s.editorModeSource)
+          .setValue(this.plugin.settings.editorMode)
+          .onChange(async (value) => {
+            this.plugin.settings.editorMode = value === "source" ? "source" : "live-preview";
+            await this.plugin.saveSettings({ refreshViews: true });
+          })
+      );
+
+    new Setting(containerEl)
       .setName(s.settingHeatmapName)
       .setDesc(s.settingHeatmapDesc)
       .addText((text) =>
@@ -695,6 +880,11 @@ export class FiveYearSettingTab extends PluginSettingTab {
             }
           })
       );
+
+    const yearColorsSetting = new Setting(containerEl)
+      .setName(s.settingYearColorsName)
+      .setDesc(s.settingYearColorsDesc);
+    this.renderYearColorsControl(yearColorsSetting, s);
 
     new Setting(containerEl)
       .setName(s.settingBlurName)

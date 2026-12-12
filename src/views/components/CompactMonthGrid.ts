@@ -7,7 +7,7 @@ import {
   getNextMissingDay,
   getToday,
   isDateAfter,
-  isDateOnOrBefore,
+  isDateBefore,
   isLeapYear,
   isSameCalendarDate,
 } from "../../parser/dateUtils";
@@ -66,7 +66,7 @@ export function renderCompactMonthGrid(
     const focusLevel = getSectionHeatLevel(entry, focusYear, heatmapThresholds);
 
     const isMissing =
-      cell.isCurrentMonth && viewYear === focusYear && isDateOnOrBefore(cell, today) && focusChars === 0;
+      cell.isCurrentMonth && viewYear === focusYear && isDateBefore(cell, today) && focusChars === 0;
     const isFuture = cell.isCurrentMonth && isDateAfter(cell, today);
 
     const monthDayLabel = formatMonthDay(cell.month, cell.day);

@@ -8,6 +8,23 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.4.0] - 2026-12-13
+
+#### Added
+- **Hobonichi-style Right-Hand Free Page**: Flip from the Compact panel or Large Peek header into a distraction-free blank reflection page stored natively below a `---` divider in the same daily Markdown note. Includes 3D page-turn animations (smoothly collapsing active edits before flipping), dynamic height matching with the left page, no word-count/status clutter, and automatic return to the left page when switching dates.
+- **Toolbar week indicator (`Week N`)**: Displays the ISO-8601 week number following the selected date beside the **Today** button.
+- **Custom per-year Morandi palette**: Expanded the color pool from 5 to 15 curated Morandi tones tuned for both light and dark themes. Assign a unique color to each year (2–10 years) in settings via a single-row year bar and 5×3 swatch grid—colors used by other years are automatically locked to prevent duplicates, with a one-click **Reset defaults** button and live sync across heatmaps, LED dots, cards, Peek, Focus mode, and toolbar tabs.
+
+#### Changed
+- **Large Peek 5-year accordion layout**: Replaced the top 5-year tab bar with an all-in-one 5-year accordion—showing the active editor alongside collapsed rendered previews for the other 4 years—with `↑` / `↓` boundary switching, balanced height for default 16px typography, and click-outside collapse to full preview mode.
+- **Card expand/collapse & border light-up**: Added smooth height expand/collapse and left-to-right accent border wrap animations when entering/exiting editing; empty year cards now stay neutral and light up with their year color on edit or once written.
+- **Unified editor mode in settings**: Moved Live Preview / Source switching into plugin settings (defaulting to Live Preview) and removed the inline `</>` toggles from view headers.
+- **Polished Arc-Peek animation & unified GPU toggle**: Restored background depth scaling alongside a snappier spring fly-out/return animation in Large view, and consolidated backdrop blur, background zoom, and spring effects under the existing **Peek visual effects** toggle.
+- **Proportioned circular today badge**: Refined today's date highlight into a consistent, balanced circle across single- and double-digit dates in Compact and Large views (keeping a pill shape for first-of-month labels in Large view).
+- **Exclude today from missing-day reminders**: Missing-day counts now track only past days before today, so an unwritten current day no longer triggers a reminder.
+- **Unified plugin icon (`book-open-text`)**: Updated the ribbon, tab, and settings icons to match the Community Directory listing.
+- **Internal refinements**: Extended the Markdown parser and index for lossless `---` right-page read/write, added ISO week utilities and 10-year adaptive theme color slots, synced four-locale copy and declarative settings definitions, and expanded unit tests.
+
 ### [0.3.1] - 2026-12-10
 
 #### Changed
@@ -84,6 +101,23 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.4.0] - 2026-12-13
+
+#### 新增（Added）
+- **Hobonichi 风格自由右页**：在紧凑视图与大格 Peek 弹窗右上角新增翻页入口，可翻至同一篇每日 Markdown 笔记 `---` 分割线下的空白自由页，随时记下回溯感想。配备 3D 翻页动效（编辑状态下自动先收起回预览态再翻页）、自动匹配左页高度、隐藏字数与保存状态以减少视觉干扰，切换日期时自动回到左页。
+- **工具栏周数显示（`Week N`）**：在「今天」按钮右侧新增跟随当前选中日期的 ISO 周数标识。
+- **自定义年份莫兰迪配色**：在原有 5 色基础上新增 10 款同色系莫兰迪色（共 15 色，兼顾亮/暗双模式对比度）。支持在设置中通过单排年份栏与 5×3 色板为每一年（2–10 年）单独配色，已被其他年份占用的颜色会自动锁定防止重复，支持一键恢复默认，并实时同步到日历热力色、霓虹圆点、卡片、弹窗、专注模式与工具栏选中态。
+
+#### 优化（Changed）
+- **大格 Peek 弹窗升级为五年手风琴视图**：移除顶部 5 年 Tab，改为同屏呈现全部 5 年卡片（当前年份展开编辑，其余 4 年折叠预览）；支持 `↑` / `↓` 跨年份快速切换、点击边缘或页眉页脚一键全收缩预览，并优化垂直间距以适配默认 16px 字号免滚动展示。
+- **卡片展开收起动效与空卡片点亮**：为编辑态切换新增平滑高度展开/收起及自左向右的主题色细边框包裹动效；未写内容的空卡片保持中性默认边框，点击编辑或写入内容时才点亮年份主题色。
+- **编辑模式收敛至插件设置**：将实时预览 / 源码模式切换统一移入设置项（默认实时预览），移除各视图右上角的 `</>` 按钮，界面更清爽。
+- **大格视图 Arc-Peek 动效打磨与统一视效开关**：恢复并优化打开编辑卡片时的背景景深缩放，调优弹出与收起的弹簧曲线使其更灵动；背景毛玻璃虚化、景深缩放与弹簧动效统一归入「弹窗视效与背景缩放」开关，便于低算力或关闭硬件加速设备一键关闭。
+- **「今天」日期底色固定正圆与比例微调**：统一紧凑视图与大格视图下今天数字的圆形底色并优化字号圆圈比例，避免个位数与两位数形状变化（大格视图每月 1 日长标签自动保留胶囊形）。
+- **「待补天数」不再统计今天**：仅统计今天之前的未写日期，当天尚未记录时不显示待补提醒。
+- **统一插件图标**：将侧边栏、视图标签页与设置页图标统一更新为 `book-open-text`，与社区插件市场图标保持一致。
+- **其他细节**：扩展 Markdown 解析与索引层以无损读写 `---` 右页，补充 ISO 周数工具、10 年自适应主题色变量、四语言文案、声明式设置同步及单元测试。
 
 ### [0.3.1] - 2026-12-10
 

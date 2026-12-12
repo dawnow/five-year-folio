@@ -20,9 +20,8 @@ export interface FocusWritingPanelOptions {
   focusYear: number;
   configuredYears: number[];
   renderComponent: Component;
-  initialSourceMode?: boolean;
+  sourceMode?: boolean;
   autoFocus?: boolean;
-  onSourceModeChange?: (sourceMode: boolean) => void;
   onExitFocusMode: () => void;
 }
 
@@ -55,22 +54,7 @@ export function renderFocusWritingPanel(
 
   const actions = header.createDiv({ cls: "fyc-focus-actions" });
 
-  let sourceMode = Boolean(opts.initialSourceMode);
-  const toggleBtn = actions.createEl("button", {
-    cls: "fyc-icon-btn fyc-source-toggle-btn",
-    attr: { type: "button" },
-  });
-  setIcon(toggleBtn, "code-2");
-
-  const syncSourceToggleBtn = () => {
-    toggleBtn.toggleClass("is-active", sourceMode);
-    toggleBtn.setAttr("aria-pressed", String(sourceMode));
-    toggleBtn.setAttr(
-      "title",
-      sourceMode ? strings.toggleLivePreviewTitle : strings.toggleSourceModeTitle
-    );
-  };
-  syncSourceToggleBtn();
+  const sourceMode = Boolean(opts.sourceMode);
 
   const openNoteBtn = actions.createEl("button", {
     cls: "fyc-icon-btn",
@@ -223,13 +207,6 @@ export function renderFocusWritingPanel(
     teardownSync();
     void performSave();
   };
-
-  toggleBtn.addEventListener("click", () => {
-    sourceMode = !sourceMode;
-    syncSourceToggleBtn();
-    opts.onSourceModeChange?.(sourceMode);
-    sectionEditor?.setSourceMode(sourceMode);
-  });
 
   openNoteBtn.addEventListener("click", () => {
     void (async () => {

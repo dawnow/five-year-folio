@@ -10,6 +10,8 @@ import {
   getSectionHeatLevel,
   getYearRelationBadge,
   getYearSlotIndex,
+  playPageTurnIn,
+  playPageTurnOut,
 } from "./yearVisuals";
 
 export interface YearCardsPanelOptions {
@@ -22,11 +24,19 @@ export interface YearCardsPanelOptions {
   yearFilter: YearFilter;
   heatmapThresholds: [number, number, number];
   renderComponent: Component;
+  sourceMode?: boolean;
   spacious?: boolean;
   onContentSaved?: () => void;
   onEditEnd?: () => void;
   onExpandAllYears?: () => void;
   onGoToToday?: () => void;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPanelOptions): void {
@@ -71,7 +81,15 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
   const progressEl = headerLeft.createSpan({ cls: "fyc-cards-progress" });
 
-  const openNoteBtn = header.createEl("button", {
+  const headerRight = header.createDiv({ cls: "fyc-cards-header-actions" });
+
+  const flipPageBtn = headerRight.createEl("button", {
+    cls: "fyc-icon-btn fyc-flip-page-btn",
+    attr: { type: "button", title: strings.flipToRightPageTitle, "aria-pressed": "false" },
+  });
+  setIcon(flipPageBtn, "panel-right");
+
+  const openNoteBtn = headerRight.createEl("button", {
     cls: "fyc-icon-btn",
     attr: {
       type: "button",
@@ -79,19 +97,230 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     },
   });
   setIcon(openNoteBtn, "file-symlink");
-  openNoteBtn.addEventListener("click", () => {
-    void index.openDayNote(month, day, focusYear);
-  });
+
+  const editorSourceMode = Boolean(opts.sourceMode);
+  let isRightPage = false;
+  let isTogglingPage = false;
+  let rightDraft = initialEntry?.rightPage?.content ?? "";
+  let rightLastSaved = rightDraft;
+  let rightDebounceTimer: number | null = null;
+  let rightActiveSave: Promise<void> | null = null;
+  let rightEditor: EmbeddedSectionEditor | null = null;
+  let activeYearFinishEdit:
+    | ((options?: { durationMs?: number; awaitAnimation?: boolean }) => Promise<void>)
+    | null = null;
+
+  const hasRightContent = (): boolean => {
+    if (isRightPage && rightEditor) {
+      return computeContentMetrics(rightEditor.getValue()).hasContent;
+    }
+    return Boolean(index.getEntry(month, day)?.rightPage?.hasContent);
+  };
+
+  const updateFlipButton = () => {
+    setIcon(flipPageBtn, isRightPage ? "panel-left" : "panel-right");
+    flipPageBtn.toggleClass("is-active", isRightPage);
+    flipPageBtn.toggleClass("has-right-page", hasRightContent());
+    flipPageBtn.setAttr("aria-pressed", String(isRightPage));
+    flipPageBtn.setAttr(
+      "title",
+      isRightPage ? strings.flipToLeftPageTitle : strings.flipToRightPageTitle
+    );
+  };
 
   const updatePanelProgress = () => {
+    if (isRightPage) {
+      progressEl.setText(strings.rightPageBadge);
+      return;
+    }
     const latestEntry = index.getEntry(month, day);
     const filledCount = configuredYears.filter((y) => latestEntry?.sections.get(y)?.hasContent).length;
     progressEl.setText(strings.yearsFilledProgress(filledCount, configuredYears.length));
   };
   updatePanelProgress();
+  updateFlipButton();
 
-  // Cards List
-  const list = panel.createDiv({ cls: "fyc-cards-list" });
+  // Page Host (Left: 5-year cards, Right: Hobonichi blank page)
+  const pageHost = panel.createDiv({ cls: "fyc-cards-page-host" });
+  const list = pageHost.createDiv({ cls: "fyc-cards-list" });
+  const rightPageSheet = pageHost.createDiv({ cls: "fyc-right-page-sheet is-hidden" });
+
+  const clearRightDebounce = () => {
+    if (rightDebounceTimer !== null) {
+      window.clearTimeout(rightDebounceTimer);
+      rightDebounceTimer = null;
+    }
+  };
+
+  const performRightSave = async (silent = true): Promise<void> => {
+    if (rightActiveSave) {
+      await rightActiveSave;
+    }
+    if (rightEditor) {
+      rightDraft = rightEditor.getValue();
+    }
+    const snapshot = rightDraft;
+    if (snapshot === rightLastSaved) return;
+
+    const task = index
+      .saveRightPageContent(month, day, snapshot, { silent })
+      .then(() => {
+        rightLastSaved = snapshot;
+        updateFlipButton();
+      })
+      .catch((err) => {
+        console.error("Failed to save right page content:", err);
+        new Notice(strings.noticeSaveFailed);
+      })
+      .finally(() => {
+        if (rightActiveSave === task) {
+          rightActiveSave = null;
+        }
+      });
+
+    rightActiveSave = task;
+    await task;
+  };
+
+  const scheduleRightAutoSave = () => {
+    clearRightDebounce();
+    rightDebounceTimer = window.setTimeout(() => {
+      rightDebounceTimer = null;
+      void performRightSave(true);
+    }, 500);
+  };
+
+  const destroyRightPageEditor = () => {
+    clearRightDebounce();
+    if (rightEditor) {
+      rightEditor.destroy();
+      rightEditor = null;
+    }
+  };
+
+  renderComponent.register(() => {
+    clearRightDebounce();
+    if (rightEditor) {
+      rightDraft = rightEditor.getValue();
+      const snapshot = rightDraft;
+      rightEditor.destroy();
+      rightEditor = null;
+      if (snapshot !== rightLastSaved) {
+        void index.saveRightPageContent(month, day, snapshot, { silent: false });
+      }
+    }
+  });
+
+  const setRightPage = async (nextRight: boolean): Promise<void> => {
+    if (nextRight === isRightPage || isTogglingPage) return;
+    isTogglingPage = true;
+    try {
+      if (nextRight) {
+        await activeYearFinishEdit?.({ durationMs: 170, awaitAnimation: true });
+        const latestRight = index.getEntry(month, day)?.rightPage?.content ?? "";
+        rightDraft = latestRight;
+        rightLastSaved = latestRight;
+
+        const leftHeight = Math.round(list.getBoundingClientRect().height);
+        const targetSheetHeight = Math.max(Platform.isMobile ? 220 : 260, leftHeight);
+
+        await playPageTurnOut(list, "to-right", () => {
+          list.addClass("is-hidden");
+        });
+
+        isRightPage = true;
+        rightPageSheet.removeClass("is-hidden");
+        rightPageSheet.empty();
+        rightPageSheet.setCssProps({
+          "--fyc-right-page-min-height": `${targetSheetHeight}px`,
+        });
+        updateFlipButton();
+        updatePanelProgress();
+
+        const latestEntry = index.getEntry(month, day);
+        const entryAf = latestEntry?.filePath
+          ? app.vault.getAbstractFileByPath(latestEntry.filePath)
+          : null;
+        const entryFile = entryAf instanceof TFile ? entryAf : null;
+
+        const ed = new EmbeddedSectionEditor({
+          app,
+          containerEl: rightPageSheet,
+          file: entryFile,
+          value: rightDraft,
+          placeholder: strings.rightPagePlaceholder,
+          sourceMode: editorSourceMode,
+          minHeightPx: Math.max(180, targetSheetHeight - 26),
+          onChange: (value, composing) => {
+            rightDraft = value;
+            updateFlipButton();
+            if (!composing) {
+              scheduleRightAutoSave();
+            }
+          },
+          onCompositionEnd: (value) => {
+            rightDraft = value;
+            updateFlipButton();
+            scheduleRightAutoSave();
+          },
+          onBlur: () => {
+            clearRightDebounce();
+            void performRightSave(true);
+          },
+          onSubmitOrEscape: () => {
+            void setRightPage(false);
+          },
+        });
+        rightEditor = ed;
+
+        playPageTurnIn(rightPageSheet, "to-right");
+
+        if (Platform.isMobile) {
+          ed.focus(true);
+        } else {
+          window.requestAnimationFrame(() => {
+            if (isRightPage && rightEditor === ed) {
+              ed.focus(true);
+            }
+          });
+        }
+      } else {
+        clearRightDebounce();
+        await performRightSave(true);
+
+        await playPageTurnOut(rightPageSheet, "to-left", () => {
+          destroyRightPageEditor();
+          rightPageSheet.empty();
+          rightPageSheet.addClass("is-hidden");
+        });
+
+        isRightPage = false;
+        list.removeClass("is-hidden");
+        updateFlipButton();
+        updatePanelProgress();
+
+        playPageTurnIn(list, "to-left");
+      }
+    } finally {
+      isTogglingPage = false;
+    }
+  };
+
+  flipPageBtn.addEventListener("click", () => {
+    void setRightPage(!isRightPage);
+  });
+
+  openNoteBtn.addEventListener("click", () => {
+    void (async () => {
+      if (isRightPage) {
+        clearRightDebounce();
+        await performRightSave(true);
+      } else {
+        await activeYearFinishEdit?.();
+      }
+      await index.openDayNote(month, day, isRightPage ? undefined : focusYear);
+    })();
+  });
 
   for (const year of visibleYears) {
     const slot = getYearSlotIndex(year, configuredYears);
@@ -132,8 +361,53 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
     const cardBody = card.createDiv({ cls: "fyc-year-card-body" });
 
+    let activeHeightAnim: Animation | null = null;
+    const stopHeightAnimation = () => {
+      if (activeHeightAnim) {
+        activeHeightAnim.cancel();
+        activeHeightAnim = null;
+      }
+      cardBody.removeClass("is-height-animating");
+    };
+
+    const animateBodyHeight = (
+      fromHeight: number,
+      toHeight: number,
+      durationMs: number
+    ): Animation | null => {
+      stopHeightAnimation();
+      if (
+        prefersReducedMotion() ||
+        typeof cardBody.animate !== "function" ||
+        fromHeight <= 0 ||
+        toHeight <= 0 ||
+        Math.abs(toHeight - fromHeight) < 2
+      ) {
+        return null;
+      }
+      cardBody.addClass("is-height-animating");
+      const anim = cardBody.animate(
+        [{ height: `${fromHeight.toFixed(1)}px` }, { height: `${toHeight.toFixed(1)}px` }],
+        {
+          duration: durationMs,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        }
+      );
+      activeHeightAnim = anim;
+      const cleanup = () => {
+        if (activeHeightAnim === anim) {
+          activeHeightAnim = null;
+        }
+        cardBody.removeClass("is-height-animating");
+      };
+      anim.onfinish = cleanup;
+      anim.oncancel = cleanup;
+      return anim;
+    };
+
     let activeEditCleanup: (() => void) | null = null;
     renderComponent.register(() => {
+      stopHeightAnimation();
       activeEditCleanup?.();
       activeEditCleanup = null;
     });
@@ -147,7 +421,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       card.toggleClass("is-empty", !hasContent);
     };
 
-    const renderReadMode = () => {
+    const renderReadMode = async (): Promise<void> => {
       card.removeClass("is-editing");
       cardBody.empty();
 
@@ -162,7 +436,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       if (hasContent && section) {
         const mdEl = cardBody.createDiv({ cls: "fyc-card-markdown markdown-rendered" });
-        void MarkdownRenderer.render(
+        await MarkdownRenderer.render(
           app,
           section.content,
           mdEl,
@@ -179,6 +453,8 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
     const enterEditMode = () => {
       if (card.hasClass("is-editing")) return;
+      stopHeightAnimation();
+      const startBodyHeight = cardBody.getBoundingClientRect().height;
       activeEditCleanup?.();
       activeEditCleanup = null;
 
@@ -203,7 +479,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       let sectionEditor: EmbeddedSectionEditor | null = null;
 
       const OUTSIDE_IGNORE_SELECTOR =
-        ".mobile-toolbar, .suggestion-container, .prompt, .menu, .modal-container, .popover";
+        ".mobile-toolbar, .suggestion-container, .prompt, .menu, .modal-container, .popover, .fyc-flip-page-btn";
 
       const isVisibleOverlayOpen = (): boolean => {
         const nodes = activeDocument.body.querySelectorAll(
@@ -313,17 +589,38 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         if (activeEditCleanup === cleanupListeners) {
           activeEditCleanup = null;
         }
+        if (activeYearFinishEdit === finishEditing) {
+          activeYearFinishEdit = null;
+        }
       };
 
-      const finishEditing = async () => {
+      const finishEditing = async (options?: {
+        durationMs?: number;
+        awaitAnimation?: boolean;
+      }) => {
         if (isClosing) return;
         isClosing = true;
+        stopHeightAnimation();
+        const startBodyHeight = cardBody.getBoundingClientRect().height;
         if (sectionEditor) {
           latestDraft = sectionEditor.getValue();
         }
         cleanupListeners();
         await performSave();
-        renderReadMode();
+        await renderReadMode();
+        const durationMs = options?.durationMs ?? 240;
+        const endBodyHeight = cardBody.getBoundingClientRect().height;
+        const anim = animateBodyHeight(startBodyHeight, endBodyHeight, durationMs);
+        const previewEl = cardBody.firstElementChild;
+        if (!prefersReducedMotion() && previewEl && typeof previewEl.animate === "function") {
+          previewEl.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+            duration: Math.min(180, durationMs),
+            easing: "ease-out",
+          });
+        }
+        if (options?.awaitAnimation && anim) {
+          await anim.finished.catch(() => undefined);
+        }
         opts.onEditEnd?.();
       };
 
@@ -382,6 +679,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       };
 
       activeEditCleanup = cleanupListeners;
+      activeYearFinishEdit = finishEditing;
       window.addEventListener("keydown", onWindowKeyDown, true);
       outsideTimer = window.setTimeout(() => {
         outsideTimer = null;
@@ -400,7 +698,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         file: entryFile,
         value: currentContent,
         placeholder: getEditorPlaceholder(locale, Platform.isMobile ? "mobile-inline" : "desktop"),
-        sourceMode: false,
+        sourceMode: editorSourceMode,
         minHeightPx: isSingleFocus ? (Platform.isMobile ? 168 : 240) : 116,
         onChange: (value, composing) => {
           latestDraft = value;
@@ -430,7 +728,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           if (
             related &&
             (sectionEditor?.containsTarget(related) ||
-              related.closest(".suggestion-container, .prompt, .menu"))
+              related.closest(".suggestion-container, .prompt, .menu, .fyc-flip-page-btn"))
           ) {
             return;
           }
@@ -439,6 +737,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
             if (isClosing || !sectionEditor) return;
             if (
               sectionEditor.containsTarget(activeDocument.activeElement) ||
+              activeDocument.activeElement?.closest(".fyc-flip-page-btn") ||
               isVisibleOverlayOpen()
             ) {
               return;
@@ -453,6 +752,22 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       updateEditingStatus();
 
+      const endBodyHeight = cardBody.getBoundingClientRect().height;
+      animateBodyHeight(startBodyHeight, endBodyHeight, 280);
+      const editorEl = cardBody.firstElementChild;
+      if (!prefersReducedMotion() && editorEl && typeof editorEl.animate === "function") {
+        editorEl.animate(
+          [
+            { opacity: 0.35, transform: "translate3d(0, 4px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          ],
+          {
+            duration: 210,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }
+        );
+      }
+
       if (Platform.isMobile) {
         sectionEditor.focus(true);
       } else {
@@ -464,7 +779,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       }
     };
 
-    renderReadMode();
+    void renderReadMode();
 
     cardBody.addEventListener("click", (evt) => {
       const target = evt.target as HTMLElement | null;

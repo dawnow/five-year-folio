@@ -209,6 +209,10 @@ export function compareCalendarDates(a: CalendarDate, b: CalendarDate): number {
   return 0;
 }
 
+export function isDateBefore(date: CalendarDate, ref: CalendarDate): boolean {
+  return compareCalendarDates(date, ref) < 0;
+}
+
 export function isDateOnOrBefore(date: CalendarDate, ref: CalendarDate): boolean {
   return compareCalendarDates(date, ref) <= 0;
 }
@@ -347,4 +351,19 @@ export function stripMarkdownForPreview(
     .replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export interface IsoWeekInfo {
+  weekYear: number;
+  week: number;
+}
+
+export function getIsoWeekInfo(year: number, month: number, day: number): IsoWeekInfo {
+  const target = new Date(Date.UTC(year, month - 1, day));
+  const dayNum = target.getUTCDay() || 7;
+  target.setUTCDate(target.getUTCDate() + 4 - dayNum);
+  const weekYear = target.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(weekYear, 0, 1));
+  const week = Math.ceil(((target.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return { weekYear, week };
 }

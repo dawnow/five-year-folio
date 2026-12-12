@@ -1,3 +1,5 @@
+import type { YearColorId } from "../palette";
+
 export interface Strings {
   appName: string;
   ribbonOpenTitle: string;
@@ -36,6 +38,7 @@ export interface Strings {
   yearMenuItem: (year: number) => string;
   openSettingsTitle: string;
   doubleClickTodayTitle: string;
+  weekNumberTitle: (weekYear: number, week: number) => string;
 
   badgeThisYear: string;
   badgeLastYear: string;
@@ -88,6 +91,11 @@ export interface Strings {
   closeTitle: string;
   popoverFooterHint: string;
   popoverFooterHintMobile: string;
+  rightPageFooterHint: string;
+  flipToRightPageTitle: string;
+  flipToLeftPageTitle: string;
+  rightPageBadge: string;
+  rightPagePlaceholder: string;
   previewEmptyHint: string;
   otherYearsRefTitle: string;
   noticePopoverSaveFailed: string;
@@ -132,8 +140,18 @@ export interface Strings {
   densityOptAll: string;
   settingHeatmapName: string;
   settingHeatmapDesc: string;
+  settingEditorModeName: string;
+  settingEditorModeDesc: string;
+  editorModeLivePreview: string;
+  editorModeSource: string;
   settingBlurName: string;
   settingBlurDesc: string;
+  settingYearColorsName: string;
+  settingYearColorsDesc: string;
+  settingYearColorsReset: string;
+  settingYearColorsEditing: (year: number, colorName: string) => string;
+  settingYearColorsUsedBy: (year: number) => string;
+  paletteColorNames: Record<YearColorId, string>;
 
   headingStartupSync: string;
   settingSyncName: string;
@@ -211,6 +229,7 @@ export const zhCN: Strings = {
   yearMenuItem: (year) => `${year} 年`,
   openSettingsTitle: "打开插件设置",
   doubleClickTodayTitle: "双击回到今天",
+  weekNumberTitle: (weekYear, week) => `${weekYear} 年第 ${week} 周`,
 
   badgeThisYear: "今年",
   badgeLastYear: "去年",
@@ -258,8 +277,14 @@ export const zhCN: Strings = {
   toggleLivePreviewTitle: "切换实时预览",
   openHeadingTitle: "在笔记中打开该年份标题",
   closeTitle: "关闭 (Esc)",
-  popoverFooterHint: "自动保存 · ⌘↵ / Esc / 点击卡片外关闭",
+  popoverFooterHint: "自动保存 · ↑↓ 切年 · ⌘↵ / Esc / 点击卡片外关闭",
   popoverFooterHintMobile: "自动保存 · 点击卡片外或 × 关闭",
+  rightPageFooterHint: "自动保存 · ⌘↵ / Esc / 点击卡片外关闭",
+  flipToRightPageTitle:
+    "翻到右页：如 Hobonichi 空白右页般自由记录回溯感想（保存在同文档末尾 --- 分隔线下方，建议正文中避免使用 ---）",
+  flipToLeftPageTitle: "翻回左页（五年记录）",
+  rightPageBadge: "自由右页",
+  rightPagePlaceholder: "自由右页 · 写下回溯这五年这一天时的感想、摘录或附记……（自动保存）",
   previewEmptyHint: "这一天暂无内容，点击右上角铅笔开始记录。",
   otherYearsRefTitle: "同日其他年份回顾",
   noticePopoverSaveFailed: "保存五年日记失败，请检查文件权限。",
@@ -304,8 +329,35 @@ export const zhCN: Strings = {
   densityOptAll: "五年（全五年展开）",
   settingHeatmapName: "字数热力分档阈值",
   settingHeatmapDesc: "用 3 个递增数字划分 L1–L4 颜色深浅，例如 40, 120, 260（分别对应简记、常规、详记、长篇上限）。",
-  settingBlurName: "弹窗背景虚化",
-  settingBlurDesc: "大格子点击弹出编辑卡片时对背景启用轻度毛玻璃虚化；在关闭硬件加速或老旧设备上可关闭以换取更流畅的动效。",
+  settingEditorModeName: "编辑模式",
+  settingEditorModeDesc:
+    "控制紧凑卡片、大格弹窗、自由右页与专注模式中嵌入式编辑器的默认呈现方式。",
+  editorModeLivePreview: "实时预览",
+  editorModeSource: "源码模式",
+  settingBlurName: "弹窗视效与背景缩放",
+  settingBlurDesc: "大格子弹出编辑卡片时启用背景毛玻璃虚化与景深缩放动画；在关闭硬件加速或老旧设备上可关闭以换取更轻快的体验。",
+  settingYearColorsName: "年份配色",
+  settingYearColorsDesc: "为每一年从 15 款莫兰迪配色中挑选专属主题色，已选颜色不可重复使用。",
+  settingYearColorsReset: "恢复默认",
+  settingYearColorsEditing: (year, colorName) => `为 ${year} 年选择颜色 · 当前：${colorName}`,
+  settingYearColorsUsedBy: (year) => `已被 ${year} 年使用`,
+  paletteColorNames: {
+    wisteria: "雾紫",
+    amber: "暖琥珀",
+    sage: "鼠尾草",
+    "mist-blue": "雾蓝",
+    "dusty-rose": "灰玫瑰",
+    terracotta: "赤陶",
+    ochre: "姜黄",
+    olive: "橄榄",
+    pine: "松绿",
+    teal: "青瓷",
+    indigo: "靛蓝",
+    plum: "梅紫",
+    linen: "亚麻",
+    cocoa: "可可",
+    slate: "岩灰",
+  },
 
   headingStartupSync: "启动与联动",
   settingSyncName: "跟随当前打开的日记日期",
@@ -387,6 +439,7 @@ export const zhTW: Strings = {
   yearMenuItem: (year) => `${year} 年`,
   openSettingsTitle: "開啟外掛設定",
   doubleClickTodayTitle: "雙擊回到今天",
+  weekNumberTitle: (weekYear, week) => `${weekYear} 年第 ${week} 週`,
 
   badgeThisYear: "今年",
   badgeLastYear: "去年",
@@ -434,8 +487,14 @@ export const zhTW: Strings = {
   toggleLivePreviewTitle: "切換即時預覽",
   openHeadingTitle: "在筆記中開啟該年份標題",
   closeTitle: "關閉 (Esc)",
-  popoverFooterHint: "自動儲存 · ⌘↵ / Esc / 點擊卡片外關閉",
+  popoverFooterHint: "自動儲存 · ↑↓ 切年 · ⌘↵ / Esc / 點擊卡片外關閉",
   popoverFooterHintMobile: "自動儲存 · 點擊卡片外或 × 關閉",
+  rightPageFooterHint: "自動儲存 · ⌘↵ / Esc / 點擊卡片外關閉",
+  flipToRightPageTitle:
+    "翻到右頁：如 Hobonichi 空白右頁般自由記錄回溯感想（儲存在同文件末尾 --- 分隔線下方，建議正文中避免使用 ---）",
+  flipToLeftPageTitle: "翻回左頁（五年記錄）",
+  rightPageBadge: "自由右頁",
+  rightPagePlaceholder: "自由右頁 · 寫下回溯這五年這一天時的感想、摘錄或附記……（自動儲存）",
   previewEmptyHint: "這一天暫無內容，點擊右上角鉛筆開始記錄。",
   otherYearsRefTitle: "同日其他年份回顧",
   noticePopoverSaveFailed: "儲存五年日記失敗，請檢查檔案權限。",
@@ -480,8 +539,35 @@ export const zhTW: Strings = {
   densityOptAll: "五年（全五年展開）",
   settingHeatmapName: "字數熱力分檔閾值",
   settingHeatmapDesc: "用 3 個遞增數字劃分 L1–L4 顏色深淺，例如 40, 120, 260（分別對應簡記、常規、詳記、長篇上限）。",
-  settingBlurName: "彈窗背景模糊",
-  settingBlurDesc: "大格子點擊彈出編輯卡片時對背景啟用輕度毛玻璃模糊；在關閉硬體加速或老舊裝置上可關閉以換取更流暢的動效。",
+  settingEditorModeName: "編輯模式",
+  settingEditorModeDesc:
+    "控制緊湊卡片、大格彈窗、自由右頁與專注模式中嵌入式編輯器的預設呈現方式。",
+  editorModeLivePreview: "即時預覽",
+  editorModeSource: "原始碼模式",
+  settingBlurName: "彈窗視效與背景縮放",
+  settingBlurDesc: "大格子彈出編輯卡片時啟用背景毛玻璃模糊與景深縮放動畫；在關閉硬體加速或老舊裝置上可關閉以換取更輕快的體驗。",
+  settingYearColorsName: "年份配色",
+  settingYearColorsDesc: "為每一年從 15 款莫蘭迪配色中挑選專屬主題色，已選顏色不可重複使用。",
+  settingYearColorsReset: "恢復預設",
+  settingYearColorsEditing: (year, colorName) => `為 ${year} 年選擇顏色 · 目前：${colorName}`,
+  settingYearColorsUsedBy: (year) => `已被 ${year} 年使用`,
+  paletteColorNames: {
+    wisteria: "霧紫",
+    amber: "暖琥珀",
+    sage: "鼠尾草",
+    "mist-blue": "霧藍",
+    "dusty-rose": "灰玫瑰",
+    terracotta: "赤陶",
+    ochre: "薑黃",
+    olive: "橄欖",
+    pine: "松綠",
+    teal: "青瓷",
+    indigo: "靛藍",
+    plum: "梅紫",
+    linen: "亞麻",
+    cocoa: "可可",
+    slate: "岩灰",
+  },
 
   headingStartupSync: "啟動與聯動",
   settingSyncName: "跟隨目前開啟的日記日期",
@@ -563,6 +649,7 @@ export const en: Strings = {
   yearMenuItem: (year) => String(year),
   openSettingsTitle: "Open plugin settings",
   doubleClickTodayTitle: "Double-click to jump to today",
+  weekNumberTitle: (weekYear, week) => `Week ${week}, ${weekYear}`,
 
   badgeThisYear: "Current",
   badgeLastYear: "Last yr",
@@ -610,8 +697,15 @@ export const en: Strings = {
   toggleLivePreviewTitle: "Switch to live preview",
   openHeadingTitle: "Open this year heading in note",
   closeTitle: "Close (Esc)",
-  popoverFooterHint: "Auto-saves · ⌘↵, Esc, or click outside",
+  popoverFooterHint: "Auto-save · ↑↓ switch year · ⌘↵ / Esc / click outside",
   popoverFooterHintMobile: "Auto-saves · tap outside or × to close",
+  rightPageFooterHint: "Auto-save · ⌘↵ / Esc / click outside",
+  flipToRightPageTitle:
+    "Flip to right page: a Hobonichi-style free blank page for reflections (saved below --- at the end of this note; avoid using --- in daily entries)",
+  flipToLeftPageTitle: "Flip back to left page (five-year entries)",
+  rightPageBadge: "Free page",
+  rightPagePlaceholder:
+    "Free right page · Capture reflections, notes, or quotes when looking back on this day… (Auto-saves)",
   previewEmptyHint: "Nothing written for this day yet. Switch to edit mode to start writing.",
   otherYearsRefTitle: "Other years on this date",
   noticePopoverSaveFailed: "Failed to save five-year diary section. Check file permissions.",
@@ -656,8 +750,35 @@ export const en: Strings = {
   densityOptAll: "5Y (all 5 years)",
   settingHeatmapName: "Word-count heatmap thresholds",
   settingHeatmapDesc: "Three ascending numbers dividing L1–L4 color intensity, e.g. 40, 120, 260.",
-  settingBlurName: "Peek backdrop blur",
-  settingBlurDesc: "Apply a subtle glass blur behind the peek editor modal. Disable on older devices or when hardware acceleration is off for smoother animations.",
+  settingEditorModeName: "Editor mode",
+  settingEditorModeDesc:
+    "Choose how embedded editors render across compact cards, peek modals, free right pages, and focus mode.",
+  editorModeLivePreview: "Live preview",
+  editorModeSource: "Source mode",
+  settingBlurName: "Peek visual effects",
+  settingBlurDesc: "Enable frosted backdrop blur and background depth scaling when opening the peek card. Disable on older devices or when hardware acceleration is off.",
+  settingYearColorsName: "Year colors",
+  settingYearColorsDesc: "Assign a unique Morandi color to each year. Colors used by another year are locked.",
+  settingYearColorsReset: "Reset defaults",
+  settingYearColorsEditing: (year, colorName) => `Color for ${year} · Current: ${colorName}`,
+  settingYearColorsUsedBy: (year) => `Used by ${year}`,
+  paletteColorNames: {
+    wisteria: "Wisteria",
+    amber: "Warm amber",
+    sage: "Sage",
+    "mist-blue": "Mist blue",
+    "dusty-rose": "Dusty rose",
+    terracotta: "Terracotta",
+    ochre: "Warm ochre",
+    olive: "Olive",
+    pine: "Pine",
+    teal: "Celadon teal",
+    indigo: "Dusk indigo",
+    plum: "Muted plum",
+    linen: "Warm linen",
+    cocoa: "Cocoa",
+    slate: "Mist slate",
+  },
 
   headingStartupSync: "Startup & sync",
   settingSyncName: "Follow active diary note",
@@ -740,6 +861,7 @@ export const ja: Strings = {
   yearMenuItem: (year) => `${year}年`,
   openSettingsTitle: "プラグイン設定を開く",
   doubleClickTodayTitle: "ダブルクリックで今日へ移動",
+  weekNumberTitle: (weekYear, week) => `${weekYear} 年 第 ${week} 週`,
 
   badgeThisYear: "今年",
   badgeLastYear: "昨年",
@@ -787,8 +909,15 @@ export const ja: Strings = {
   toggleLivePreviewTitle: "ライブプレビューに切り替え",
   openHeadingTitle: "ノートの該当年の見出しを開く",
   closeTitle: "閉じる (Esc)",
-  popoverFooterHint: "自動保存 · ⌘↵ / Esc / 枠外クリックで閉じる",
+  popoverFooterHint: "自動保存 · ↑↓ 年切替 · ⌘↵ / Esc / 枠外クリックで閉じる",
   popoverFooterHintMobile: "自動保存 · 枠外タップまたは × で閉じる",
+  rightPageFooterHint: "自動保存 · ⌘↵ / Esc / 枠外クリックで閉じる",
+  flipToRightPageTitle:
+    "右ページへめくる：ほぼ日手帳のフリーページのように振り返りや感想を自由に記入（同ノート末尾の --- 以下に保存されます／日記本文では --- の使用を控えてください）",
+  flipToLeftPageTitle: "左ページ（5年記録）へ戻る",
+  rightPageBadge: "フリーページ",
+  rightPagePlaceholder:
+    "フリー右ページ · 5年分を振り返って浮かんだ感想やメモを自由に……（自動保存）",
   previewEmptyHint: "この日の記録はまだありません。右上の編集アイコンから書き始められます。",
   otherYearsRefTitle: "同日の他の年の記録",
   noticePopoverSaveFailed: "5年日記の保存に失敗しました。ファイルの権限を確認してください。",
@@ -833,8 +962,35 @@ export const ja: Strings = {
   densityOptAll: "5年（5年すべて展開）",
   settingHeatmapName: "文字数ヒートマップしきい値",
   settingHeatmapDesc: "L1〜L4 の色の濃さを分ける昇順の数値3つ（例：40, 120, 260）。",
-  settingBlurName: "ポップオーバー背景ぼかし",
-  settingBlurDesc: "ワイド表示の編集ポップオーバー背面に軽いすりガラスぼかしを適用します。ハードウェアアクセラレーション無効時や旧端末ではオフにすると軽快になります。",
+  settingEditorModeName: "編集モード",
+  settingEditorModeDesc:
+    "コンパクトカード、ポップオーバー、フリー右ページ、集中モードのエディタ表示を切り替えます。",
+  editorModeLivePreview: "ライブプレビュー",
+  editorModeSource: "ソースモード",
+  settingBlurName: "ポップオーバー視覚効果",
+  settingBlurDesc: "ワイド表示の編集ポップオーバー展開時に背景のぼかしと奥行きズームを有効にします。ハードウェアアクセラレーション無効時や旧端末ではオフにすると軽快になります。",
+  settingYearColorsName: "年の配色",
+  settingYearColorsDesc: "各年に 15 色のモランディカラーから専用色を設定します。他の年で使用中の色は重複選択できません。",
+  settingYearColorsReset: "デフォルトに戻す",
+  settingYearColorsEditing: (year, colorName) => `${year} 年の色を選択 · 現在：${colorName}`,
+  settingYearColorsUsedBy: (year) => `${year} 年で使用中`,
+  paletteColorNames: {
+    wisteria: "藤霧",
+    amber: "琥珀",
+    sage: "セージ",
+    "mist-blue": "霧青",
+    "dusty-rose": "くすみ薔薇",
+    terracotta: "テラコッタ",
+    ochre: "黄土",
+    olive: "オリーブ",
+    pine: "松葉",
+    teal: "青磁",
+    indigo: "藍鼠",
+    plum: "梅紫",
+    linen: "生成り",
+    cocoa: "ココア",
+    slate: "岩灰",
+  },
 
   headingStartupSync: "起動と同期",
   settingSyncName: "開いている日記の日付に追従",

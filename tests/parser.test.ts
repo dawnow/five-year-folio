@@ -1,6 +1,12 @@
 import * as assert from "node:assert/strict";
 import { KIERKEGAARD_QUOTE_DA, getEditorPlaceholder } from "../src/constants";
 import {
+  YEAR_COLOR_PALETTE,
+  getDefaultYearColors,
+  isDefaultYearColors,
+  resolveYearColors,
+} from "../src/palette";
+import {
   formatMonthDay,
   getLocalizedWeekday,
   getLocalizedWeekdayHeaders,
@@ -12,10 +18,12 @@ import {
   compareCalendarDates,
   getCharCountLevel,
   getDaysInMonth,
+  getIsoWeekInfo,
   getMonthGridDays,
   getNextMissingDay,
   getWeekDays,
   isDateAfter,
+  isDateBefore,
   isDateOnOrBefore,
   isLeapYear,
   parseHeatmapThresholds,
@@ -25,7 +33,9 @@ import {
 import {
   generateDayTemplate,
   normalizeFiveYearMarkdown,
+  parseRightPageFromMarkdown,
   parseSectionsFromMarkdown,
+  replaceRightPageSection,
   replaceYearSection,
 } from "../src/parser/sectionParser";
 
@@ -259,6 +269,9 @@ function runTests(): void {
   assert.equal(compareCalendarDates({ year: 2026, month: 11, day: 30 }, todayRef), -1);
   assert.equal(compareCalendarDates({ year: 2026, month: 12, day: 2 }, todayRef), 0);
   assert.equal(compareCalendarDates({ year: 2026, month: 12, day: 3 }, todayRef), 1);
+  assert.equal(isDateBefore({ year: 2026, month: 12, day: 1 }, todayRef), true);
+  assert.equal(isDateBefore({ year: 2026, month: 12, day: 2 }, todayRef), false);
+  assert.equal(isDateBefore({ year: 2026, month: 12, day: 3 }, todayRef), false);
   assert.equal(isDateOnOrBefore({ year: 2026, month: 12, day: 2 }, todayRef), true);
   assert.equal(isDateOnOrBefore({ year: 2026, month: 12, day: 3 }, todayRef), false);
   assert.equal(isDateAfter({ year: 2026, month: 12, day: 3 }, todayRef), true);
@@ -380,6 +393,87 @@ function runTests(): void {
     stripMarkdownForPreview("- [x] Walked past ![[photo.png]]", "[Image]"),
     "Walked past [Image]"
   );
+
+  // Palette curation, uniqueness resolution, and 4-locale color names
+  assert.equal(YEAR_COLOR_PALETTE.length, 15);
+  assert.equal(new Set(YEAR_COLOR_PALETTE.map((c) => c.id)).size, 15);
+  assert.deepEqual(getDefaultYearColors(5), [
+    "wisteria",
+    "amber",
+    "sage",
+    "mist-blue",
+    "dusty-rose",
+  ]);
+  const deduped = resolveYearColors(["teal", "teal", "invalid-color", "slate"], 5);
+  assert.equal(deduped.length, 5);
+  assert.equal(new Set(deduped).size, 5);
+  assert.equal(deduped[0], "teal");
+  assert.equal(deduped[3], "slate");
+  assert.equal(resolveYearColors(undefined, 10).length, 10);
+  assert.equal(new Set(resolveYearColors(undefined, 10)).size, 10);
+  assert.equal(isDefaultYearColors(getDefaultYearColors(5), 5), true);
+  assert.equal(isDefaultYearColors(["teal", "amber", "sage", "mist-blue", "dusty-rose"], 5), false);
+  for (const locStrings of [sCN, sTW, sEN, sJA]) {
+    for (const def of YEAR_COLOR_PALETTE) {
+      assert.ok(
+        Boolean(locStrings.paletteColorNames[def.id]?.trim()),
+        `Missing paletteColorNames[${def.id}]`
+      );
+    }
+    assert.ok(Boolean(locStrings.weekNumberTitle(2026, 50).trim()));
+    assert.ok(Boolean(locStrings.flipToRightPageTitle.trim()));
+    assert.ok(Boolean(locStrings.flipToLeftPageTitle.trim()));
+    assert.ok(Boolean(locStrings.rightPageBadge.trim()));
+    assert.ok(Boolean(locStrings.rightPagePlaceholder.trim()));
+    assert.ok(Boolean(locStrings.rightPageFooterHint.trim()));
+  }
+
+  // Right-hand free page parsing, isolation, and lossless updates
+  const withFrontmatterNoRight = [
+    "---",
+    "tags: [diary]",
+    "---",
+    "",
+    "## 2026 周六",
+    "",
+    "```md",
+    "---",
+    "```",
+    "",
+    "正文内容",
+  ].join("\n");
+  assert.equal(parseRightPageFromMarkdown(withFrontmatterNoRight, 2).hasContent, false);
+  assert.equal(parseRightPageFromMarkdown(withFrontmatterNoRight, 2).dividerLine, -1);
+
+  const appendedRight = replaceRightPageSection(
+    withFrontmatterNoRight,
+    "## 感想标题\n\n回头看这几年很有意思。",
+    2
+  );
+  assert.ok(appendedRight.includes("\n\n---\n\n## 感想标题"));
+  const rightParsed = parseRightPageFromMarkdown(appendedRight, 2);
+  assert.equal(rightParsed.hasContent, true);
+  assert.ok(rightParsed.content.includes("回头看这几年很有意思。"));
+  assert.equal(parseSectionsFromMarkdown(appendedRight, 2, [2026, 2027]).get(2026)?.content.includes("回头看"), false);
+
+  // Updating year section preserves the right page with 1 blank line before ---
+  const updatedYearWithRight = replaceYearSection(appendedRight, 2027, "新的一年", 2, "周日");
+  assert.ok(updatedYearWithRight.includes("## 2027 周日\n\n新的一年\n\n---\n\n## 感想标题"));
+  assert.equal(normalizeFiveYearMarkdown(updatedYearWithRight, 2).includes("---\n\n## 感想标题"), true);
+
+  // Clearing right page strips the trailing --- cleanly
+  const clearedRight = replaceRightPageSection(updatedYearWithRight, "   ", 2);
+  assert.equal(parseRightPageFromMarkdown(clearedRight, 2).dividerLine, -1);
+  assert.ok(clearedRight.includes("## 2027 周日"));
+
+  // ISO-8601 week calculation across year boundaries
+  assert.deepEqual(getIsoWeekInfo(2026, 1, 1), { weekYear: 2026, week: 1 });
+  assert.deepEqual(getIsoWeekInfo(2026, 12, 12), { weekYear: 2026, week: 50 });
+  assert.deepEqual(getIsoWeekInfo(2026, 12, 13), { weekYear: 2026, week: 50 });
+  assert.deepEqual(getIsoWeekInfo(2026, 12, 14), { weekYear: 2026, week: 51 });
+  assert.deepEqual(getIsoWeekInfo(2026, 12, 31), { weekYear: 2026, week: 53 });
+  assert.deepEqual(getIsoWeekInfo(2027, 1, 1), { weekYear: 2026, week: 53 });
+  assert.deepEqual(getIsoWeekInfo(2027, 1, 4), { weekYear: 2027, week: 1 });
 
   console.log("All five-year-folio unit tests passed!");
 }

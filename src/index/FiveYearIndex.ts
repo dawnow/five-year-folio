@@ -4,13 +4,15 @@ import {
   buildExpectedFilePath,
   formatMonthDayKey,
   getDaysInMonth,
-  isDateOnOrBefore,
+  isDateBefore,
   isLeapYear,
   parseMonthDayFromPath,
 } from "../parser/dateUtils";
 import {
   generateDayTemplate,
+  parseRightPageFromMarkdown,
   parseSectionsFromMarkdown,
+  replaceRightPageSection,
   replaceYearSection,
 } from "../parser/sectionParser";
 import { getConfiguredYears } from "../settings";
@@ -128,12 +130,14 @@ export class FiveYearIndex {
 
       const content = await this.app.vault.cachedRead(file);
       const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
+      const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
       nextEntries.set(parsed.key, {
         key: parsed.key,
         month: parsed.month,
         day: parsed.day,
         filePath: file.path,
         sections,
+        rightPage,
       });
       nextFilePathToKey.set(file.path, parsed.key);
     }
@@ -158,6 +162,7 @@ export class FiveYearIndex {
     const years = getConfiguredYears(settings);
     const content = await this.app.vault.cachedRead(file);
     const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
+    const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
 
     const oldKey = this.filePathToKey.get(file.path);
     if (oldKey && oldKey !== parsed.key) {
@@ -170,6 +175,7 @@ export class FiveYearIndex {
       day: parsed.day,
       filePath: file.path,
       sections,
+      rightPage,
     });
     this.filePathToKey.set(file.path, parsed.key);
     this.notify();
@@ -219,6 +225,7 @@ export class FiveYearIndex {
     try {
       const created = await this.app.vault.create(expectedPath, initialContent);
       const sections = parseSectionsFromMarkdown(initialContent, settings.headingLevel, years);
+      const rightPage = parseRightPageFromMarkdown(initialContent, settings.headingLevel);
       const key = formatMonthDayKey(month, day);
       this.entries.set(key, {
         key,
@@ -226,6 +233,7 @@ export class FiveYearIndex {
         day,
         filePath: created.path,
         sections,
+        rightPage,
       });
       this.filePathToKey.set(created.path, key);
       this.notify();
@@ -345,12 +353,57 @@ export class FiveYearIndex {
 
       const key = formatMonthDayKey(month, day);
       const sections = parseSectionsFromMarkdown(updatedMarkdown, settings.headingLevel, years);
+      const rightPage = parseRightPageFromMarkdown(updatedMarkdown, settings.headingLevel);
       this.entries.set(key, {
         key,
         month,
         day,
         filePath: file.path,
         sections,
+        rightPage,
+      });
+      this.filePathToKey.set(file.path, key);
+      if (!options?.silent) {
+        this.notify();
+      }
+    } finally {
+      this.markSelfSaving(file.path, 650);
+    }
+  }
+
+  async saveRightPageContent(
+    month: number,
+    day: number,
+    newContent: string,
+    options?: { silent?: boolean }
+  ): Promise<void> {
+    const existingEntry = this.getEntry(month, day);
+    if (!newContent.trim() && (!existingEntry || (existingEntry.rightPage?.dividerLine ?? -1) === -1)) {
+      return;
+    }
+
+    const settings = this.getSettings();
+    const years = getConfiguredYears(settings);
+    const file = await this.ensureDayFile(month, day);
+
+    this.markSelfSaving(file.path, 650);
+    let updatedMarkdown = "";
+
+    try {
+      updatedMarkdown = await this.app.vault.process(file, (data) =>
+        replaceRightPageSection(data, newContent, settings.headingLevel)
+      );
+
+      const key = formatMonthDayKey(month, day);
+      const sections = parseSectionsFromMarkdown(updatedMarkdown, settings.headingLevel, years);
+      const rightPage = parseRightPageFromMarkdown(updatedMarkdown, settings.headingLevel);
+      this.entries.set(key, {
+        key,
+        month,
+        day,
+        filePath: file.path,
+        sections,
+        rightPage,
       });
       this.filePathToKey.set(file.path, key);
       if (!options?.silent) {
@@ -407,7 +460,7 @@ export class FiveYearIndex {
   ): number[] {
     const missing: number[] = [];
     for (let d = 1; d <= daysInMonth; d++) {
-      if (!isDateOnOrBefore({ year, month, day: d }, today)) {
+      if (!isDateBefore({ year, month, day: d }, today)) {
         break;
       }
       const entry = this.getEntry(month, d);

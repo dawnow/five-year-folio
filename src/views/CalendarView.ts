@@ -8,10 +8,12 @@ import {
 import type FiveYearCalendarPlugin from "../main";
 import {
   clampDayToMonth,
+  getIsoWeekInfo,
   getToday,
   shiftDate,
   shiftMonth,
 } from "../parser/dateUtils";
+import { MAX_YEAR_SLOTS, applyYearColorCssVars } from "../palette";
 import {
   CalendarDate,
   EffectiveLayout,
@@ -49,7 +51,6 @@ export class FiveYearCalendarView extends ItemView {
   private scrollWorkspaceTopAfterRender = false;
   private onboardingDismissed = false;
   private focusWritingMode = false;
-  private focusSourceMode = false;
   private focusAutoFocusNextRender = true;
   private selectedDate: CalendarDate;
   private viewYear: number;
@@ -90,7 +91,7 @@ export class FiveYearCalendarView extends ItemView {
   }
 
   getIcon(): string {
-    return "calendar-days";
+    return "book-open-text";
   }
 
   async onOpen(): Promise<void> {
@@ -278,12 +279,15 @@ export class FiveYearCalendarView extends ItemView {
     const configuredYears = this.plugin.index.getConfiguredYears();
     const pop = new CellEditorPopover(this.app, this.plugin.index, {
       originRect,
+      backgroundEl: this.contentEl,
       enableBackdropBlur: this.plugin.settings.peekBackdropBlur,
+      sourceMode: this.plugin.settings.editorMode === "source",
       month,
       day,
       initialYear,
       focusYear: this.focusYear,
       configuredYears,
+      yearColors: this.plugin.settings.yearColors,
       heatmapThresholds: this.plugin.settings.heatmapThresholds,
       onClosed: () => {
         if (this.activePopover === pop) {
@@ -506,6 +510,7 @@ export class FiveYearCalendarView extends ItemView {
 
     const menu = activeDocument.body.createDiv({ cls: "fyc-year-menu" });
     menu.setAttr("role", "listbox");
+    applyYearColorCssVars(menu, this.plugin.settings.yearColors, configuredYears.length);
     this.activeYearMenuEl = menu;
 
     for (const y of configuredYears) {
@@ -603,9 +608,10 @@ export class FiveYearCalendarView extends ItemView {
     const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
     const configuredYears = this.plugin.index.getConfiguredYears();
     const thresholds = this.plugin.settings.heatmapThresholds;
+    applyYearColorCssVars(root, this.plugin.settings.yearColors, configuredYears.length);
 
     const focusSlot = getYearSlotIndex(this.focusYear, configuredYears);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < MAX_YEAR_SLOTS; i++) {
       root.removeClass(`fyc-focus-slot-${i}`);
     }
     root.addClass(`fyc-focus-slot-${focusSlot}`);
@@ -625,11 +631,8 @@ export class FiveYearCalendarView extends ItemView {
         focusYear: this.focusYear,
         configuredYears,
         renderComponent: this.renderComponent,
-        initialSourceMode: this.focusSourceMode,
+        sourceMode: this.plugin.settings.editorMode === "source",
         autoFocus,
-        onSourceModeChange: (sourceMode) => {
-          this.focusSourceMode = sourceMode;
-        },
         onExitFocusMode: () => {
           void this.setFocusWritingMode(false);
         },
@@ -736,6 +739,7 @@ export class FiveYearCalendarView extends ItemView {
       yearFilter: this.yearFilter,
       heatmapThresholds: thresholds,
       renderComponent: this.renderComponent,
+      sourceMode: this.plugin.settings.editorMode === "source",
       onContentSaved: () => {
         if (primaryPane.isConnected) {
           renderPrimary();
@@ -892,6 +896,17 @@ export class FiveYearCalendarView extends ItemView {
       attr: { type: "button" },
     });
     todayBtn.addEventListener("click", () => this.goToToday());
+
+    const { weekYear, week } = getIsoWeekInfo(
+      this.selectedDate.year,
+      this.selectedDate.month,
+      this.selectedDate.day
+    );
+    navGroup.createSpan({
+      cls: "fyc-week-indicator",
+      text: `Week ${week}`,
+      attr: { title: strings.weekNumberTitle(weekYear, week) },
+    });
 
     // Right: density or filter / layout switcher / independent focus writing mode / settings shortcut
     const controlsGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-controls-group" });

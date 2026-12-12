@@ -741,13 +741,18 @@ export class EmbeddedSectionEditor {
     this.focus(false);
   }
 
-  focus(moveToEnd = true): void {
+  focus(position: boolean | "start" | "end" = true): void {
     if (this.destroyed) return;
 
+    const mode: "keep" | "start" | "end" =
+      position === true ? "end" : position === false ? "keep" : position;
+
     const focusCm = (cm: EditorView) => {
-      if (moveToEnd) {
+      if (mode === "end") {
         const end = cm.state.doc.length;
         cm.dispatch({ selection: EditorSelection.cursor(end) });
+      } else if (mode === "start") {
+        cm.dispatch({ selection: EditorSelection.cursor(0) });
       }
       cm.focus();
       this.setActiveEditor();
@@ -770,11 +775,49 @@ export class EmbeddedSectionEditor {
       focusCm(this.pureCmView);
     } else if (this.fallbackTextarea) {
       this.fallbackTextarea.focus({ preventScroll: true });
-      if (moveToEnd) {
+      if (mode === "end") {
         const len = this.fallbackTextarea.value.length;
         this.fallbackTextarea.setSelectionRange(len, len);
+      } else if (mode === "start") {
+        this.fallbackTextarea.setSelectionRange(0, 0);
       }
     }
+  }
+
+  private isCursorOnVisualEdge(isLast: boolean): boolean {
+    if (this.destroyed) return false;
+    const cm = this.nativeEditor?.cm ?? this.pureCmView;
+    if (cm) {
+      const sel = cm.state.selection.main;
+      if (!sel.empty) return false;
+      if (cm.state.doc.length === 0) return true;
+      const head = sel.head;
+      const moved = cm.moveVertically(sel, isLast);
+      if (moved.head === head) return true;
+      const before = cm.coordsAtPos(head);
+      const after = cm.coordsAtPos(moved.head);
+      if (before && after) {
+        return Math.abs(after.top - before.top) <= 2;
+      }
+      const lineNo = cm.state.doc.lineAt(head).number;
+      return isLast ? lineNo === cm.state.doc.lines : lineNo === 1;
+    }
+    if (this.fallbackTextarea) {
+      const ta = this.fallbackTextarea;
+      if (ta.selectionStart !== ta.selectionEnd) return false;
+      return isLast
+        ? !ta.value.slice(ta.selectionEnd).includes("\n")
+        : !ta.value.slice(0, ta.selectionStart).includes("\n");
+    }
+    return false;
+  }
+
+  isCursorOnFirstVisualLine(): boolean {
+    return this.isCursorOnVisualEdge(false);
+  }
+
+  isCursorOnLastVisualLine(): boolean {
+    return this.isCursorOnVisualEdge(true);
   }
 
   containsTarget(target: EventTarget | null): boolean {

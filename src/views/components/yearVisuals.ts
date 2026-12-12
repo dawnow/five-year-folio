@@ -1,10 +1,11 @@
 import { t } from "../../i18n";
 import { getCharCountLevel } from "../../parser/dateUtils";
+import { MAX_YEAR_SLOTS } from "../../palette";
 import { DayEntry, HeatLevel } from "../../types";
 
 export function getYearSlotIndex(year: number, configuredYears: number[]): number {
   const idx = configuredYears.indexOf(year);
-  return idx >= 0 ? idx % 5 : 0;
+  return idx >= 0 ? idx % MAX_YEAR_SLOTS : 0;
 }
 
 export function getYearRelationBadge(year: number, focusYear: number): string | null {
@@ -92,4 +93,88 @@ export function bindDoubleTap(el: HTMLElement, onDoubleActivate: () => void): vo
       lastTouchTapAt = now;
     }
   });
+}
+
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+export async function playPageTurnOut(
+  el: HTMLElement,
+  direction: "to-right" | "to-left",
+  onHidden?: () => void
+): Promise<void> {
+  if (prefersReducedMotion() || typeof el.animate !== "function") {
+    onHidden?.();
+    return;
+  }
+
+  const origin = direction === "to-right" ? "left center" : "right center";
+  const tx = direction === "to-right" ? -26 : 26;
+  const rot = direction === "to-right" ? -9 : 9;
+
+  el.addClass("is-page-turning");
+  const anim = el.animate(
+    [
+      {
+        opacity: 1,
+        transform: "perspective(1100px) translate3d(0, 0, 0) rotateY(0deg) scale(1)",
+        transformOrigin: origin,
+      },
+      {
+        opacity: 0,
+        transform: `perspective(1100px) translate3d(${tx}px, 0, 0) rotateY(${rot}deg) scale(0.975)`,
+        transformOrigin: origin,
+      },
+    ],
+    {
+      duration: 170,
+      easing: "cubic-bezier(0.4, 0, 1, 1)",
+      fill: "forwards",
+    }
+  );
+
+  try {
+    await anim.finished.catch(() => undefined);
+    onHidden?.();
+    anim.cancel();
+  } finally {
+    el.removeClass("is-page-turning");
+  }
+}
+
+export function playPageTurnIn(el: HTMLElement, direction: "to-right" | "to-left"): void {
+  if (prefersReducedMotion() || typeof el.animate !== "function") return;
+
+  const origin = direction === "to-right" ? "left center" : "right center";
+  const tx = direction === "to-right" ? 44 : -44;
+  const rot = direction === "to-right" ? 11 : -11;
+
+  el.addClass("is-page-turning");
+  const anim = el.animate(
+    [
+      {
+        opacity: 0,
+        transform: `perspective(1100px) translate3d(${tx}px, 0, 0) rotateY(${rot}deg) scale(0.972)`,
+        transformOrigin: origin,
+      },
+      {
+        opacity: 1,
+        transform: "perspective(1100px) translate3d(0, 0, 0) rotateY(0deg) scale(1)",
+        transformOrigin: origin,
+      },
+    ],
+    {
+      duration: 380,
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+    }
+  );
+  const cleanup = () => {
+    el.removeClass("is-page-turning");
+  };
+  anim.onfinish = cleanup;
+  anim.oncancel = cleanup;
 }

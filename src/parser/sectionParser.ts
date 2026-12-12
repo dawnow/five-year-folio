@@ -1,9 +1,10 @@
-import { YearSection } from "../types";
+import { RightPageSection, YearSection } from "../types";
 import { getChineseWeekday } from "./dateUtils";
 
 const HEADING_REGEX = /^(#{1,6})\s+(.+?)\s*$/;
 const YEAR_HEADING_REGEX = /^(\d{4})(?:\s+(.*))?$/;
 const FENCE_REGEX = /^\s*(`{3,}|~{3,})/;
+const RIGHT_PAGE_DIVIDER_REGEX = /^\s*---\s*$/;
 
 interface ParsedHeadingLine {
   lineIndex: number;
@@ -86,6 +87,51 @@ function trimBlankEdgeLines(lines: string[]): string[] {
   return lines.slice(start, end);
 }
 
+function findRightPageDividerLine(
+  lines: string[],
+  headings: ParsedHeadingLine[],
+  targetHeadingLevel: number
+): number {
+  let lastYearLine = -1;
+  for (let i = headings.length - 1; i >= 0; i--) {
+    const h = headings[i];
+    if (h.level === targetHeadingLevel && h.year !== null) {
+      lastYearLine = h.lineIndex;
+      break;
+    }
+  }
+  if (lastYearLine === -1) return -1;
+
+  let inFence = false;
+  let fenceChar = "";
+  let fenceLen = 0;
+
+  for (let i = lastYearLine + 1; i < lines.length; i++) {
+    const line = lines[i];
+    const fenceMatch = FENCE_REGEX.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!inFence) {
+        inFence = true;
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen) {
+        inFence = false;
+        fenceChar = "";
+        fenceLen = 0;
+      }
+      continue;
+    }
+    if (inFence) continue;
+
+    if (RIGHT_PAGE_DIVIDER_REGEX.test(line)) {
+      return i;
+    }
+  }
+
+  return -1;
+}
+
 export function computeContentMetrics(content: string): { hasContent: boolean; charCount: number } {
   const stripped = content.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, "");
   return {
@@ -105,17 +151,21 @@ export function parseSectionsFromMarkdown(
 ): Map<number, YearSection> {
   const { lines } = splitLines(markdown);
   const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  const scanLimit = dividerLine !== -1 ? dividerLine : lines.length;
   const sections = new Map<number, YearSection>();
 
   const yearSet = configuredYears ? new Set(configuredYears) : null;
 
   for (let i = 0; i < headings.length; i++) {
     const h = headings[i];
+    if (h.lineIndex >= scanLimit) break;
     if (h.level !== headingLevel || h.year === null) continue;
     if (yearSet && !yearSet.has(h.year)) continue;
 
-    let endLine = lines.length;
+    let endLine = scanLimit;
     for (let j = i + 1; j < headings.length; j++) {
+      if (headings[j].lineIndex >= scanLimit) break;
       if (headings[j].level <= headingLevel) {
         endLine = headings[j].lineIndex;
         break;
@@ -143,9 +193,30 @@ export function parseSectionsFromMarkdown(
 }
 
 /**
+ * Parses the Hobonichi-style free right page located below a standalone `---`
+ * divider following the last year heading in the same daily note.
+ */
+export function parseRightPageFromMarkdown(
+  markdown: string,
+  headingLevel: number
+): RightPageSection {
+  const { lines } = splitLines(markdown);
+  const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  if (dividerLine === -1) {
+    return { content: "", hasContent: false, charCount: 0, dividerLine: -1 };
+  }
+
+  const bodyLines = trimBlankEdgeLines(lines.slice(dividerLine + 1));
+  const content = bodyLines.join("\n");
+  const { hasContent, charCount } = computeContentMetrics(content);
+  return { content, hasContent, charCount, dividerLine };
+}
+
+/**
  * Atomically replaces the body under a target year heading while preserving
  * the exact original heading line (e.g. `## 2026 周三`), sibling sections,
- * and original file line endings (CRLF vs LF).
+ * any trailing right-page block below `---`, and original line endings (CRLF vs LF).
  */
 export function replaceYearSection(
   markdown: string,
@@ -156,16 +227,21 @@ export function replaceYearSection(
 ): string {
   const { lines, eol } = splitLines(markdown);
   const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  const scanLimit = dividerLine !== -1 ? dividerLine : lines.length;
 
   const normalizedBodyLines = trimBlankEdgeLines(newContent.split(/\r\n|\n/));
   const hasNewBody = normalizedBodyLines.length > 0;
 
-  const targetIdx = headings.findIndex((h) => h.level === headingLevel && h.year === year);
+  const targetIdx = headings.findIndex(
+    (h) => h.lineIndex < scanLimit && h.level === headingLevel && h.year === year
+  );
 
   if (targetIdx !== -1) {
     const target = headings[targetIdx];
-    let endLine = lines.length;
+    let endLine = scanLimit;
     for (let j = targetIdx + 1; j < headings.length; j++) {
+      if (headings[j].lineIndex >= scanLimit) break;
       if (headings[j].level <= headingLevel) {
         endLine = headings[j].lineIndex;
         break;
@@ -176,6 +252,8 @@ export function replaceYearSection(
 
     if (hasNewBody) {
       replacementBlock.push("", ...normalizedBodyLines, "");
+    } else if (endLine === dividerLine) {
+      replacementBlock.push("");
     } else {
       replacementBlock.push("", "");
     }
@@ -201,7 +279,7 @@ export function replaceYearSection(
   }
 
   const nextYearHeading = headings.find(
-    (h) => h.level === headingLevel && h.year !== null && h.year > year
+    (h) => h.lineIndex < scanLimit && h.level === headingLevel && h.year !== null && h.year > year
   );
 
   if (nextYearHeading) {
@@ -213,28 +291,68 @@ export function replaceYearSection(
     return updatedLines.join(eol);
   }
 
-  const baseLines = [...lines];
+  const baseLines = lines.slice(0, scanLimit);
   while (baseLines.length > 0 && baseLines[baseLines.length - 1].trim() === "") {
     baseLines.pop();
   }
   if (baseLines.length > 0) {
     baseLines.push("");
   }
-  baseLines.push(...insertBlock);
+  if (!hasNewBody && dividerLine !== -1) {
+    baseLines.push(newHeadingLine, "");
+  } else {
+    baseLines.push(...insertBlock);
+  }
+  if (dividerLine !== -1) {
+    baseLines.push(...lines.slice(dividerLine));
+  }
   return baseLines.join(eol);
+}
+
+/**
+ * Replaces or removes the Hobonichi-style free right page below `---`,
+ * maintaining strictly 1 blank line above and 1 blank line below `---`.
+ */
+export function replaceRightPageSection(
+  markdown: string,
+  newContent: string,
+  headingLevel: number
+): string {
+  const { lines, eol } = splitLines(markdown);
+  const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  const bodyLines = trimBlankEdgeLines(newContent.split(/\r\n|\n/));
+
+  if (bodyLines.length === 0) {
+    if (dividerLine === -1) return markdown;
+    const leftLines = lines.slice(0, dividerLine);
+    while (leftLines.length > 0 && leftLines[leftLines.length - 1].trim() === "") {
+      leftLines.pop();
+    }
+    return leftLines.length > 0 ? [...leftLines, "", ""].join(eol) : "";
+  }
+
+  const leftLines = dividerLine !== -1 ? lines.slice(0, dividerLine) : [...lines];
+  while (leftLines.length > 0 && leftLines[leftLines.length - 1].trim() === "") {
+    leftLines.pop();
+  }
+  const prefix = leftLines.length > 0 ? [...leftLines, ""] : [];
+  return [...prefix, "---", "", ...bodyLines, ""].join(eol);
 }
 
 /**
  * Normalizes every year section in a five-year diary markdown string so that
  * filled sections have strictly 1 blank line before and 1 blank line after content,
- * while preserving original headings, internal paragraph spacing, and CRLF/LF.
+ * while preserving original headings, internal paragraph spacing, right page, and CRLF/LF.
  */
 export function normalizeFiveYearMarkdown(markdown: string, headingLevel: number): string {
   const { lines, eol } = splitLines(markdown);
   const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  const scanLimit = dividerLine !== -1 ? dividerLine : lines.length;
   const yearHeadingIndices = headings
     .map((h, idx) => ({ h, idx }))
-    .filter(({ h }) => h.level === headingLevel && h.year !== null);
+    .filter(({ h }) => h.lineIndex < scanLimit && h.level === headingLevel && h.year !== null);
 
   if (yearHeadingIndices.length === 0) {
     return markdown;
@@ -248,8 +366,9 @@ export function normalizeFiveYearMarkdown(markdown: string, headingLevel: number
       outLines.push(...lines.slice(cursor, h.lineIndex));
     }
 
-    let endLine = lines.length;
+    let endLine = scanLimit;
     for (let j = idx + 1; j < headings.length; j++) {
+      if (headings[j].lineIndex >= scanLimit) break;
       if (headings[j].level <= headingLevel) {
         endLine = headings[j].lineIndex;
         break;
@@ -260,6 +379,8 @@ export function normalizeFiveYearMarkdown(markdown: string, headingLevel: number
     outLines.push(h.rawLine);
     if (bodyLines.length > 0) {
       outLines.push("", ...bodyLines, "");
+    } else if (endLine === dividerLine) {
+      outLines.push("");
     } else {
       outLines.push("", "");
     }

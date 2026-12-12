@@ -8,7 +8,7 @@ import {
   getNextMissingDay,
   getToday,
   isDateAfter,
-  isDateOnOrBefore,
+  isDateBefore,
   isLeapYear,
   isSameCalendarDate,
   stripMarkdownForPreview,
@@ -70,7 +70,7 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
     const focusSection = entry?.sections.get(focusYear);
     const focusChars = focusSection?.hasContent ? focusSection.charCount : 0;
     const isMissing =
-      cell.isCurrentMonth && viewYear === focusYear && isDateOnOrBefore(cell, today) && focusChars === 0;
+      cell.isCurrentMonth && viewYear === focusYear && isDateBefore(cell, today) && focusChars === 0;
     const isFuture = cell.isCurrentMonth && isDateAfter(cell, today);
 
     const cellEl = gridEl.createDiv({
@@ -89,7 +89,9 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
     // Cell top bar
     const cellTop = cellEl.createDiv({ cls: "fyc-large-cell-top" });
     const dayWrap = cellTop.createDiv({ cls: "fyc-large-day-wrap" });
-    const dayBadge = dayWrap.createSpan({ cls: "fyc-large-day-num" });
+    const dayBadge = dayWrap.createSpan({
+      cls: cell.day === 1 ? "fyc-large-day-num is-first-day" : "fyc-large-day-num",
+    });
     dayBadge.setText(cell.day === 1 ? formatMonthDayShort(cell.month, 1) : String(cell.day));
     if (isMissing) {
       dayWrap.createSpan({

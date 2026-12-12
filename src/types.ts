@@ -1,3 +1,7 @@
+import type { YearColorId } from "./palette";
+
+export type { YearColorId };
+
 export type Locale = "zh-CN" | "zh-TW" | "en" | "ja";
 
 export type LanguageSetting = "auto" | Locale;
@@ -12,6 +16,8 @@ export type YearFilter = "focus" | "all";
 
 export type LargeCellDensity = "focused" | "all";
 
+export type EditorMode = "live-preview" | "source";
+
 export type StartupAction = "none" | "open-calendar" | "open-today-note";
 
 export interface FiveYearSettings {
@@ -24,7 +30,9 @@ export interface FiveYearSettings {
   layoutMode: LayoutMode;
   yearFilter: YearFilter;
   largeCellDensity: LargeCellDensity;
+  editorMode: EditorMode;
   heatmapThresholds: [number, number, number];
+  yearColors: YearColorId[];
   peekBackdropBlur: boolean;
   language: LanguageSetting;
   syncWithActiveFile: boolean;
@@ -44,12 +52,20 @@ export interface YearSection {
   endLine: number;
 }
 
+export interface RightPageSection {
+  content: string;
+  hasContent: boolean;
+  charCount: number;
+  dividerLine: number;
+}
+
 export interface DayEntry {
   key: string; // "MM-DD"
   month: number;
   day: number;
   filePath: string;
   sections: Map<number, YearSection>;
+  rightPage?: RightPageSection;
 }
 
 export interface CalendarDate {

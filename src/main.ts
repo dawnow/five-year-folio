@@ -3,6 +3,7 @@ import { Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "o
 import { detectSystemLocale, setActiveLocale, t } from "./i18n";
 import { FiveYearIndex } from "./index/FiveYearIndex";
 import { getToday, parseMonthDayFromPath } from "./parser/dateUtils";
+import { MAX_YEAR_SLOTS, resolveYearColors } from "./palette";
 import { DEFAULT_SETTINGS, FiveYearSettingTab } from "./settings";
 import { FiveYearSettings } from "./types";
 import { FiveYearCalendarView, VIEW_TYPE_FIVE_YEAR_FOLIO } from "./views/CalendarView";
@@ -46,7 +47,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
       (leaf) => new FiveYearCalendarView(leaf, this)
     );
 
-    this.addRibbonIcon("calendar-days", t().ribbonOpenTitle, () => {
+    this.addRibbonIcon("book-open-text", t().ribbonOpenTitle, () => {
       void this.activateView("tab");
     });
 
@@ -158,6 +159,9 @@ export default class FiveYearCalendarPlugin extends Plugin {
     if (this.settings.yearFilter !== "focus" && this.settings.yearFilter !== "all") {
       this.settings.yearFilter = "all";
     }
+    if (this.settings.editorMode !== "live-preview" && this.settings.editorMode !== "source") {
+      this.settings.editorMode = "live-preview";
+    }
     if (
       this.settings.language !== "auto" &&
       this.settings.language !== "zh-CN" &&
@@ -176,6 +180,8 @@ export default class FiveYearCalendarPlugin extends Plugin {
     ) {
       this.settings.heatmapThresholds = [...DEFAULT_SETTINGS.heatmapThresholds];
     }
+    const span = Math.min(Math.max(1, this.settings.yearSpan || 5), MAX_YEAR_SLOTS);
+    this.settings.yearColors = resolveYearColors(this.settings.yearColors, span);
   }
 
   async saveSettings(options?: {
