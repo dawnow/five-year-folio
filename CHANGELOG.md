@@ -8,6 +8,23 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.5.0] - 2026-12-16
+
+#### Added
+- **Symmetric expand & minimize between Large Peek and Focus Mode (Desktop)**: Expand directly from desktop Large Peek into open-book Focus Mode and minimize back to the exact state you left off—including returning directly to the Right Page if expanded from it—replacing the toolbar Focus button (the command palette toggle remains available).
+- **Mobile keyboard-aware editing alignment**: Tapping any year card in mobile Compact view or Large Peek automatically scrolls the editor cleanly above the soft keyboard and Obsidian's mobile toolbar.
+- **Card word-count toggle**: Added a **Show card word count** setting (on by default) to show or hide character counts on year cards.
+
+#### Changed
+- **Open-book Focus Mode**: Redesigned Focus Mode into a Hobonichi-style open-book spread without the calendar—the left page evenly displays all 5 years in clean neutral cards (click to edit, click blank space including the toolbar area to collapse, long previews fade cleanly), while the right page unfolds in 3D as a title-free blank reflection sheet. Finished with stacked page edges, a year-colored hardcover rim, a flat sewn center spine, and consistent single/spread page width while keeping `1Y | 5Y` switching.
+- **Unified layout & clearer headers across views**: Aligned card sizing, proportions, and equal-height 5-year preview layouts across desktop Compact view, Large Peek, and Focus Mode. Distinguished the standalone Right Page toggle in Compact and Large Peek with a directional open/close icon without extra box highlighting, kept the open-book highlight for Focus Mode's dual-page spread, removed redundant desktop close buttons and bottom hint bars, and refreshed the right-page placeholder quote.
+- **Smoother animations & responsiveness**: Refined card expand/collapse, 3D page-turn, and Peek-to-Focus transitions along with underlying rendering optimizations for snappier, stutter-free interactions.
+
+#### Fixed
+- **Focus Mode right-edge animation artifact**: Fixed a cover-border trailing ghost effect when opening or closing the right page in Focus Mode.
+- **Windows card border rendering**: Fixed the missing right highlight border after the active-card border animation on Windows.
+- **Mobile "Today" button alignment**: Matched the **Today** button's height and corners with adjacent toolbar controls on mobile.
+
 ### [0.4.0] - 2026-12-13
 
 #### Added
@@ -101,6 +118,23 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.5.0] - 2026-12-16
+
+#### 新增（Added）
+- **大格弹窗与专注模式双向展开收起（桌面端）**：移除顶栏「专注」按钮，改为从桌面端大格弹窗右上角一键展开进入专注模式，并可通过专注页右上角的缩小按钮平滑返回原状态（从右页展开时也会直接回到右页）；命令面板中的专注模式切换命令继续保留。
+- **移动端编辑框自动避让软键盘**：在手机端紧凑视图与大格弹窗中点击任意年份编辑时，自动将编辑框平滑滚动至软键盘与 Obsidian 工具栏上方，避免遮挡输入。
+- **卡片字数显示开关**：设置中新增「显示卡片字数」开关（默认开启），可按需显示或隐藏年卡右上角的字数统计。
+
+#### 优化（Changed）
+- **专注模式焕新为对折手账**：隐藏日历，左页以简洁细框均分呈现 5 年记录（保留空年份占位提示，点击编辑、点击含顶栏在内的空白处一键收起、长文自动淡出），右页为无标题空白自由页并以 3D 翻页平滑展开，单双页切换时左页宽度保持一致；加入纸页厚度、年份色封面边与线装中缝等拟物细节，保留「今年 | 五年」切换。
+- **统一各视图卡片比例与顶栏图标**：对齐桌面端紧凑视图、大格弹窗与专注模式左页的卡片尺寸及 5 年均分预览排版；紧凑视图与大格弹窗的单独右页入口改为带方向切换的展开/收起图标并去除多余高亮底框，专注模式保留书本图标与选中高亮；移除桌面端大格弹窗多余关闭按钮及底部提示栏，并更新自由右页占位语。
+- **交互动效与流畅度优化**：整体打磨卡片展开收起、对折翻页与视图切换过渡动画，并同步优化底层渲染表现，操作更跟手流畅。
+
+#### 修复（Fixed）
+- **修复专注模式右页翻页拖影**：修复专注视图下展开或收起右页时，右侧封面边框出现拖影的问题。
+- **修复 Windows 端卡片高亮边线缺失**：修复编辑态动画结束后卡片右侧主题色边线不显示的问题。
+- **修复移动端「今天」按钮对齐**：统一手机端工具栏「今天」按钮与其他按钮的高度和圆角。
 
 ### [0.4.0] - 2026-12-13
 

@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: FiveYearSettings = {
   heatmapThresholds: [40, 120, 260],
   yearColors: getDefaultYearColors(5),
   peekBackdropBlur: true,
+  showCardCharCount: true,
   language: "auto",
   syncWithActiveFile: true,
   startupAction: "none",
@@ -343,6 +344,14 @@ export class FiveYearSettingTab extends PluginSettingTab {
               key: "peekBackdropBlur",
             },
           },
+          {
+            name: s.settingShowCardCharCountName,
+            desc: s.settingShowCardCharCountDesc,
+            control: {
+              type: "toggle",
+              key: "showCardCharCount",
+            },
+          },
         ],
       },
       {
@@ -419,6 +428,8 @@ export class FiveYearSettingTab extends PluginSettingTab {
         return settings.heatmapThresholds.join(", ");
       case "peekBackdropBlur":
         return settings.peekBackdropBlur;
+      case "showCardCharCount":
+        return settings.showCardCharCount;
       case "syncWithActiveFile":
         return settings.syncWithActiveFile;
       case "startupAction":
@@ -520,6 +531,10 @@ export class FiveYearSettingTab extends PluginSettingTab {
       case "peekBackdropBlur":
         settings.peekBackdropBlur = Boolean(value);
         await this.plugin.saveSettings();
+        break;
+      case "showCardCharCount":
+        settings.showCardCharCount = Boolean(value);
+        await this.plugin.saveSettings({ refreshViews: true });
         break;
       case "syncWithActiveFile":
         settings.syncWithActiveFile = Boolean(value);
@@ -893,6 +908,16 @@ export class FiveYearSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.peekBackdropBlur).onChange(async (value) => {
           this.plugin.settings.peekBackdropBlur = value;
           await this.plugin.saveSettings();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName(s.settingShowCardCharCountName)
+      .setDesc(s.settingShowCardCharCountDesc)
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showCardCharCount).onChange(async (value) => {
+          this.plugin.settings.showCardCharCount = value;
+          await this.plugin.saveSettings({ refreshViews: true });
         })
       );
 

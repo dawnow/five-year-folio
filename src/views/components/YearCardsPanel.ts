@@ -6,12 +6,16 @@ import { computeContentMetrics } from "../../parser/sectionParser";
 import { YearFilter } from "../../types";
 import { EmbeddedSectionEditor } from "./EmbeddedMarkdownEditor";
 import {
+  CardHeightAnimEntry,
+  alignElementAboveMobileKeyboard,
+  animateCardHeightTransitions,
   bindDoubleTap,
   getSectionHeatLevel,
   getYearRelationBadge,
   getYearSlotIndex,
   playPageTurnIn,
   playPageTurnOut,
+  stopCardHeightAnimEntry,
 } from "./yearVisuals";
 
 export interface YearCardsPanelOptions {
@@ -25,6 +29,7 @@ export interface YearCardsPanelOptions {
   heatmapThresholds: [number, number, number];
   renderComponent: Component;
   sourceMode?: boolean;
+  showCardCharCount?: boolean;
   spacious?: boolean;
   onContentSaved?: () => void;
   onEditEnd?: () => void;
@@ -53,6 +58,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
   } = opts;
   const strings = t();
   const locale = getActiveLocale();
+  const showCardCharCount = opts.showCardCharCount !== false;
   const initialEntry = index.getEntry(month, day);
   const visibleYears = getVisibleYearsForEntry(focusYear, configuredYears, yearFilter);
   const isSingleFocus = yearFilter === "focus";
@@ -79,6 +85,15 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     bindDoubleTap(dateEl, () => opts.onGoToToday?.());
   }
 
+  const openNoteBtn = headerLeft.createEl("button", {
+    cls: "fyc-icon-btn fyc-inline-open-note-btn",
+    attr: {
+      type: "button",
+      title: strings.openDayNoteTitle,
+    },
+  });
+  setIcon(openNoteBtn, "file-symlink");
+
   const progressEl = headerLeft.createSpan({ cls: "fyc-cards-progress" });
 
   const headerRight = header.createDiv({ cls: "fyc-cards-header-actions" });
@@ -87,20 +102,11 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     cls: "fyc-icon-btn fyc-flip-page-btn",
     attr: { type: "button", title: strings.flipToRightPageTitle, "aria-pressed": "false" },
   });
-  setIcon(flipPageBtn, "panel-right");
-
-  const openNoteBtn = headerRight.createEl("button", {
-    cls: "fyc-icon-btn",
-    attr: {
-      type: "button",
-      title: strings.openDayNoteTitle,
-    },
-  });
-  setIcon(openNoteBtn, "file-symlink");
 
   const editorSourceMode = Boolean(opts.sourceMode);
   let isRightPage = false;
   let isTogglingPage = false;
+  let activeEditingYear: number | null = null;
   let rightDraft = initialEntry?.rightPage?.content ?? "";
   let rightLastSaved = rightDraft;
   let rightDebounceTimer: number | null = null;
@@ -118,9 +124,13 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
   };
 
   const updateFlipButton = () => {
-    setIcon(flipPageBtn, isRightPage ? "panel-left" : "panel-right");
+    const nextIcon = isRightPage ? "panel-right-close" : "panel-right-open";
+    if (flipPageBtn.dataset.fycIcon !== nextIcon) {
+      flipPageBtn.dataset.fycIcon = nextIcon;
+      setIcon(flipPageBtn, nextIcon);
+    }
     flipPageBtn.toggleClass("is-active", isRightPage);
-    flipPageBtn.toggleClass("has-right-page", hasRightContent());
+    flipPageBtn.toggleClass("has-right-page", !isRightPage && hasRightContent());
     flipPageBtn.setAttr("aria-pressed", String(isRightPage));
     flipPageBtn.setAttr(
       "title",
@@ -198,7 +208,151 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     }
   };
 
+  const cardMap = new Map<number, CardHeightAnimEntry>();
+  let mobileScrollTimers: number[] = [];
+  let mobileAlignWindowUntil = 0;
+  let lastMobileViewportHeight = window.visualViewport?.height ?? window.innerHeight;
+
+  const getMobileScrollContainer = (): HTMLElement | null => {
+    const ws = panel.closest(".fyc-workspace");
+    return ws && ws.instanceOf(HTMLElement) ? ws : null;
+  };
+
+  const clearMobileScrollTimers = () => {
+    for (const timerId of mobileScrollTimers) {
+      window.clearTimeout(timerId);
+    }
+    mobileScrollTimers = [];
+  };
+
+  const alignCardAboveMobileKeyboard = (year: number, behavior: ScrollBehavior = "smooth") => {
+    if (!Platform.isMobile || activeEditingYear !== year) return;
+    const scrollContainer = getMobileScrollContainer();
+    const nodes = cardMap.get(year);
+    if (!scrollContainer || !nodes) return;
+    alignElementAboveMobileKeyboard(scrollContainer, nodes.cardEl, {
+      behavior,
+      reducedMotion: prefersReducedMotion(),
+    });
+  };
+
+  const scheduleMobileCardAlign = (year: number) => {
+    if (!Platform.isMobile) return;
+    clearMobileScrollTimers();
+    mobileAlignWindowUntil = Date.now() + 1000;
+    window.requestAnimationFrame(() => alignCardAboveMobileKeyboard(year, "smooth"));
+    for (const delayMs of [180, 340, 540]) {
+      const timerId = window.setTimeout(() => {
+        alignCardAboveMobileKeyboard(year, "smooth");
+      }, delayMs);
+      mobileScrollTimers.push(timerId);
+    }
+  };
+
+  const onMobileViewportResize = () => {
+    if (!Platform.isMobile) return;
+    const currentHeight = window.visualViewport?.height ?? window.innerHeight;
+    if (
+      activeEditingYear !== null &&
+      (Date.now() < mobileAlignWindowUntil || currentHeight < lastMobileViewportHeight - 60)
+    ) {
+      alignCardAboveMobileKeyboard(activeEditingYear, "smooth");
+    }
+    lastMobileViewportHeight = currentHeight;
+  };
+
+  const onMobileUserTouchMove = () => {
+    clearMobileScrollTimers();
+    mobileAlignWindowUntil = 0;
+  };
+
+  const syncListEditingState = () => {
+    list.toggleClass("has-editing-card", activeEditingYear !== null);
+    if (Platform.isMobile) {
+      getMobileScrollContainer()?.toggleClass("is-mobile-editing", activeEditingYear !== null);
+    }
+  };
+
+  const stopCardHeightAnimation = (cardYear: number) => {
+    const nodes = cardMap.get(cardYear);
+    if (!nodes) return;
+    stopCardHeightAnimEntry(nodes);
+  };
+
+  const snapshotAllCardHeights = (): Map<number, number> => {
+    const heights = new Map<number, number>();
+    for (const [cardYear, nodes] of cardMap.entries()) {
+      heights.set(cardYear, nodes.cardEl.getBoundingClientRect().height);
+    }
+    for (const cardYear of cardMap.keys()) {
+      stopCardHeightAnimation(cardYear);
+    }
+    return heights;
+  };
+
+  const refreshAllCardTruncations = () => {
+    window.requestAnimationFrame(() => {
+      if (!list.isConnected) return;
+      for (const [cardYear, nodes] of cardMap.entries()) {
+        if (activeEditingYear === cardYear) {
+          nodes.bodyEl.removeClass("is-preview-truncated");
+          continue;
+        }
+        const mdEl = nodes.bodyEl.querySelector<HTMLElement>(".fyc-card-markdown");
+        if (!mdEl || !mdEl.isConnected) {
+          nodes.bodyEl.removeClass("is-preview-truncated");
+          continue;
+        }
+        const availableH = Math.min(
+          mdEl.clientHeight,
+          nodes.bodyEl.clientHeight || mdEl.clientHeight
+        );
+        const isOverflowing =
+          !isSingleFocus && availableH > 0 && mdEl.scrollHeight > availableH + 2;
+        nodes.bodyEl.toggleClass("is-preview-truncated", isOverflowing);
+      }
+    });
+  };
+
+  const animateAllCardHeights = (
+    beforeHeights: Map<number, number>,
+    durationMs: number,
+    options?: {
+      alignToNextFrame?: boolean;
+      revealEl?: Element | null;
+      revealFromOpacity?: number;
+      revealTranslateY?: number;
+    }
+  ): Promise<void> =>
+    animateCardHeightTransitions(cardMap.entries(), beforeHeights, {
+      durationMs,
+      reducedMotion: prefersReducedMotion(),
+      alignToNextFrame: options?.alignToNextFrame,
+      revealEl: options?.revealEl,
+      revealFromOpacity: options?.revealFromOpacity,
+      revealTranslateY: options?.revealTranslateY,
+      onComplete: refreshAllCardTruncations,
+    });
+
+  const mobileScrollEl = Platform.isMobile ? getMobileScrollContainer() : null;
+  if (Platform.isMobile) {
+    window.addEventListener("resize", onMobileViewportResize);
+    window.visualViewport?.addEventListener("resize", onMobileViewportResize);
+    mobileScrollEl?.addEventListener("touchmove", onMobileUserTouchMove, { passive: true });
+  }
+
   renderComponent.register(() => {
+    clearMobileScrollTimers();
+    mobileAlignWindowUntil = 0;
+    if (Platform.isMobile) {
+      window.removeEventListener("resize", onMobileViewportResize);
+      window.visualViewport?.removeEventListener("resize", onMobileViewportResize);
+      mobileScrollEl?.removeEventListener("touchmove", onMobileUserTouchMove);
+      mobileScrollEl?.removeClass("is-mobile-editing");
+    }
+    for (const cardYear of cardMap.keys()) {
+      stopCardHeightAnimation(cardYear);
+    }
     clearRightDebounce();
     if (rightEditor) {
       rightDraft = rightEditor.getValue();
@@ -311,6 +465,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
   });
 
   openNoteBtn.addEventListener("click", () => {
+    const targetYear = isRightPage ? undefined : (activeEditingYear ?? focusYear);
     void (async () => {
       if (isRightPage) {
         clearRightDebounce();
@@ -318,7 +473,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       } else {
         await activeYearFinishEdit?.();
       }
-      await index.openDayNote(month, day, isRightPage ? undefined : focusYear);
+      await index.openDayNote(month, day, targetYear);
     })();
   });
 
@@ -360,54 +515,15 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     const statusEl = cardActions.createSpan({ cls: "fyc-char-count" });
 
     const cardBody = card.createDiv({ cls: "fyc-year-card-body" });
-
-    let activeHeightAnim: Animation | null = null;
-    const stopHeightAnimation = () => {
-      if (activeHeightAnim) {
-        activeHeightAnim.cancel();
-        activeHeightAnim = null;
-      }
-      cardBody.removeClass("is-height-animating");
-    };
-
-    const animateBodyHeight = (
-      fromHeight: number,
-      toHeight: number,
-      durationMs: number
-    ): Animation | null => {
-      stopHeightAnimation();
-      if (
-        prefersReducedMotion() ||
-        typeof cardBody.animate !== "function" ||
-        fromHeight <= 0 ||
-        toHeight <= 0 ||
-        Math.abs(toHeight - fromHeight) < 2
-      ) {
-        return null;
-      }
-      cardBody.addClass("is-height-animating");
-      const anim = cardBody.animate(
-        [{ height: `${fromHeight.toFixed(1)}px` }, { height: `${toHeight.toFixed(1)}px` }],
-        {
-          duration: durationMs,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-        }
-      );
-      activeHeightAnim = anim;
-      const cleanup = () => {
-        if (activeHeightAnim === anim) {
-          activeHeightAnim = null;
-        }
-        cardBody.removeClass("is-height-animating");
-      };
-      anim.onfinish = cleanup;
-      anim.oncancel = cleanup;
-      return anim;
-    };
+    card.createDiv({
+      cls: "fyc-year-card-accent",
+      attr: { "aria-hidden": "true" },
+    });
+    cardMap.set(year, { cardEl: card, bodyEl: cardBody, heightAnim: null });
 
     let activeEditCleanup: (() => void) | null = null;
     renderComponent.register(() => {
-      stopHeightAnimation();
+      stopCardHeightAnimation(year);
       activeEditCleanup?.();
       activeEditCleanup = null;
     });
@@ -423,6 +539,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
     const renderReadMode = async (): Promise<void> => {
       card.removeClass("is-editing");
+      cardBody.removeClass("is-preview-truncated");
       cardBody.empty();
 
       const latestEntry = index.getEntry(month, day);
@@ -431,7 +548,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       const level = getSectionHeatLevel(latestEntry, year, heatmapThresholds);
 
       applyCardHeatClasses(level, hasContent);
-      statusEl.setText(hasContent && section ? strings.charCount(section.charCount) : "");
+      statusEl.setText(showCardCharCount && hasContent && section ? strings.charCount(section.charCount) : "");
       updatePanelProgress();
 
       if (hasContent && section) {
@@ -449,16 +566,19 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           text: strings.cardPlaceholder(year),
         });
       }
+      refreshAllCardTruncations();
     };
 
     const enterEditMode = () => {
       if (card.hasClass("is-editing")) return;
-      stopHeightAnimation();
-      const startBodyHeight = cardBody.getBoundingClientRect().height;
+      const beforeHeights = snapshotAllCardHeights();
       activeEditCleanup?.();
       activeEditCleanup = null;
 
       card.addClass("is-editing");
+      activeEditingYear = year;
+      syncListEditingState();
+      cardBody.removeClass("is-preview-truncated");
       cardBody.empty();
 
       const latestEntry = index.getEntry(month, day);
@@ -513,6 +633,10 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       };
 
       const updateEditingStatus = (stateText?: string) => {
+        if (!showCardCharCount) {
+          statusEl.setText("");
+          return;
+        }
         const { charCount } = computeContentMetrics(latestDraft);
         statusEl.setText(
           stateText ? strings.charCountWithState(charCount, stateText) : strings.charCount(charCount)
@@ -540,7 +664,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
             }
             const { charCount } = computeContentMetrics(latestDraft);
             if (!isClosing && latestDraft === snapshot) {
-              statusEl.setText(strings.charCountWithState(charCount, strings.stateSaved));
+              statusEl.setText(
+                showCardCharCount ? strings.charCountWithState(charCount, strings.stateSaved) : ""
+              );
             }
             updatePanelProgress();
             opts.onContentSaved?.();
@@ -592,6 +718,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         if (activeYearFinishEdit === finishEditing) {
           activeYearFinishEdit = null;
         }
+        if (activeEditingYear === year) {
+          activeEditingYear = null;
+        }
       };
 
       const finishEditing = async (options?: {
@@ -600,26 +729,24 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       }) => {
         if (isClosing) return;
         isClosing = true;
-        stopHeightAnimation();
-        const startBodyHeight = cardBody.getBoundingClientRect().height;
+        clearMobileScrollTimers();
+        mobileAlignWindowUntil = 0;
+        const beforeHeights = snapshotAllCardHeights();
         if (sectionEditor) {
           latestDraft = sectionEditor.getValue();
         }
         cleanupListeners();
         await performSave();
         await renderReadMode();
-        const durationMs = options?.durationMs ?? 240;
-        const endBodyHeight = cardBody.getBoundingClientRect().height;
-        const anim = animateBodyHeight(startBodyHeight, endBodyHeight, durationMs);
-        const previewEl = cardBody.firstElementChild;
-        if (!prefersReducedMotion() && previewEl && typeof previewEl.animate === "function") {
-          previewEl.animate([{ opacity: 0.45 }, { opacity: 1 }], {
-            duration: Math.min(180, durationMs),
-            easing: "ease-out",
-          });
-        }
-        if (options?.awaitAnimation && anim) {
-          await anim.finished.catch(() => undefined);
+        syncListEditingState();
+        const durationMs = options?.durationMs ?? 190;
+        const animDone = animateAllCardHeights(beforeHeights, durationMs, {
+          alignToNextFrame: false,
+          revealEl: cardBody.firstElementChild,
+          revealFromOpacity: 0.45,
+        });
+        if (options?.awaitAnimation) {
+          await animDone;
         }
         opts.onEditEnd?.();
       };
@@ -714,6 +841,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         },
         onFocus: () => {
           clearBlurCheck();
+          if (Platform.isMobile && activeEditingYear === year) {
+            scheduleMobileCardAlign(year);
+          }
         },
         onBlur: (evt) => {
           if (Platform.isMobile) {
@@ -728,7 +858,9 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           if (
             related &&
             (sectionEditor?.containsTarget(related) ||
-              related.closest(".suggestion-container, .prompt, .menu, .fyc-flip-page-btn"))
+              related.closest(
+                ".suggestion-container, .prompt, .menu, .fyc-flip-page-btn"
+              ))
           ) {
             return;
           }
@@ -752,24 +884,16 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       updateEditingStatus();
 
-      const endBodyHeight = cardBody.getBoundingClientRect().height;
-      animateBodyHeight(startBodyHeight, endBodyHeight, 280);
-      const editorEl = cardBody.firstElementChild;
-      if (!prefersReducedMotion() && editorEl && typeof editorEl.animate === "function") {
-        editorEl.animate(
-          [
-            { opacity: 0.35, transform: "translate3d(0, 4px, 0)" },
-            { opacity: 1, transform: "translate3d(0, 0, 0)" },
-          ],
-          {
-            duration: 210,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          }
-        );
-      }
+      void animateAllCardHeights(beforeHeights, 220, {
+        alignToNextFrame: true,
+        revealEl: cardBody.firstElementChild,
+        revealFromOpacity: 0.4,
+        revealTranslateY: 3,
+      });
 
       if (Platform.isMobile) {
         sectionEditor.focus(true);
+        scheduleMobileCardAlign(year);
       } else {
         window.requestAnimationFrame(() => {
           if (!isClosing && sectionEditor) {

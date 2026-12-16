@@ -94,6 +94,9 @@ export interface Strings {
   rightPageFooterHint: string;
   flipToRightPageTitle: string;
   flipToLeftPageTitle: string;
+  expandToFocusTitle: string;
+  zenSpreadOpenTitle: string;
+  zenSpreadCloseTitle: string;
   rightPageBadge: string;
   rightPagePlaceholder: string;
   previewEmptyHint: string;
@@ -146,6 +149,8 @@ export interface Strings {
   editorModeSource: string;
   settingBlurName: string;
   settingBlurDesc: string;
+  settingShowCardCharCountName: string;
+  settingShowCardCharCountDesc: string;
   settingYearColorsName: string;
   settingYearColorsDesc: string;
   settingYearColorsReset: string;
@@ -217,7 +222,7 @@ export const zhCN: Strings = {
   focusModeExitTitle: "退出专注模式 (Esc)",
   prevDay: "前一天",
   nextDay: "后一天",
-  focusFooterHint: "自动保存 · 按 Esc 退出专注模式",
+  focusFooterHint: "自动保存 · ↑↓ 切年 · 点击空白收起预览 · Esc 退出专注",
   focusFooterHintMobile: "自动保存",
   densityFocused: "今年",
   densityAll: "五年",
@@ -283,8 +288,12 @@ export const zhCN: Strings = {
   flipToRightPageTitle:
     "翻到右页：如 Hobonichi 空白右页般自由记录回溯感想（保存在同文档末尾 --- 分隔线下方，建议正文中避免使用 ---）",
   flipToLeftPageTitle: "翻回左页（五年记录）",
+  expandToFocusTitle: "扩展至专注模式",
+  zenSpreadOpenTitle:
+    "展开对折页：在右侧并排呈现 Hobonichi 自由右页（保存在同文档末尾 --- 分隔线下方，建议正文中避免使用 ---）",
+  zenSpreadCloseTitle: "收起对折页（回到单页专注）",
   rightPageBadge: "自由右页",
-  rightPagePlaceholder: "自由右页 · 写下回溯这五年这一天时的感想、摘录或附记……（自动保存）",
+  rightPagePlaceholder: "记忆让你认出「穿越时间的同一个我」，承诺让你「尽管变迁仍保持恒定」。",
   previewEmptyHint: "这一天暂无内容，点击右上角铅笔开始记录。",
   otherYearsRefTitle: "同日其他年份回顾",
   noticePopoverSaveFailed: "保存五年日记失败，请检查文件权限。",
@@ -336,6 +345,8 @@ export const zhCN: Strings = {
   editorModeSource: "源码模式",
   settingBlurName: "弹窗视效与背景缩放",
   settingBlurDesc: "大格子弹出编辑卡片时启用背景毛玻璃虚化与景深缩放动画；在关闭硬件加速或老旧设备上可关闭以换取更轻快的体验。",
+  settingShowCardCharCountName: "显示卡片字数统计",
+  settingShowCardCharCountDesc: "在紧凑视图、大格弹窗与专注页面的年份卡片右上角显示字数与保存状态。",
   settingYearColorsName: "年份配色",
   settingYearColorsDesc: "为每一年从 15 款莫兰迪配色中挑选专属主题色，已选颜色不可重复使用。",
   settingYearColorsReset: "恢复默认",
@@ -427,7 +438,7 @@ export const zhTW: Strings = {
   focusModeExitTitle: "退出專注模式 (Esc)",
   prevDay: "前一天",
   nextDay: "後一天",
-  focusFooterHint: "自動儲存 · 按 Esc 退出專注模式",
+  focusFooterHint: "自動儲存 · ↑↓ 切年 · 點擊空白收起預覽 · Esc 退出專注",
   focusFooterHintMobile: "自動儲存",
   densityFocused: "今年",
   densityAll: "五年",
@@ -493,8 +504,12 @@ export const zhTW: Strings = {
   flipToRightPageTitle:
     "翻到右頁：如 Hobonichi 空白右頁般自由記錄回溯感想（儲存在同文件末尾 --- 分隔線下方，建議正文中避免使用 ---）",
   flipToLeftPageTitle: "翻回左頁（五年記錄）",
+  expandToFocusTitle: "擴展至專注模式",
+  zenSpreadOpenTitle:
+    "展開對折頁：在右側並排呈現 Hobonichi 自由右頁（儲存在同文件末尾 --- 分隔線下方，建議正文中避免使用 ---）",
+  zenSpreadCloseTitle: "收起對折頁（回到單頁專注）",
   rightPageBadge: "自由右頁",
-  rightPagePlaceholder: "自由右頁 · 寫下回溯這五年這一天時的感想、摘錄或附記……（自動儲存）",
+  rightPagePlaceholder: "記憶讓你認出「穿越時間的同一個我」，承諾讓你「儘管變遷仍保持恆定」。",
   previewEmptyHint: "這一天暫無內容，點擊右上角鉛筆開始記錄。",
   otherYearsRefTitle: "同日其他年份回顧",
   noticePopoverSaveFailed: "儲存五年日記失敗，請檢查檔案權限。",
@@ -546,6 +561,8 @@ export const zhTW: Strings = {
   editorModeSource: "原始碼模式",
   settingBlurName: "彈窗視效與背景縮放",
   settingBlurDesc: "大格子彈出編輯卡片時啟用背景毛玻璃模糊與景深縮放動畫；在關閉硬體加速或老舊裝置上可關閉以換取更輕快的體驗。",
+  settingShowCardCharCountName: "顯示卡片字數統計",
+  settingShowCardCharCountDesc: "在緊湊檢視、大格彈窗與專注頁面的年份卡片右上角顯示字數與儲存狀態。",
   settingYearColorsName: "年份配色",
   settingYearColorsDesc: "為每一年從 15 款莫蘭迪配色中挑選專屬主題色，已選顏色不可重複使用。",
   settingYearColorsReset: "恢復預設",
@@ -637,7 +654,7 @@ export const en: Strings = {
   focusModeExitTitle: "Exit focus writing mode (Esc)",
   prevDay: "Previous day",
   nextDay: "Next day",
-  focusFooterHint: "Auto-saves · press Esc to exit focus mode",
+  focusFooterHint: "Auto-saves · ↑↓ switch year · click blank area to collapse · Esc to exit",
   focusFooterHintMobile: "Auto-saves",
   densityFocused: "1Y",
   densityAll: "5Y",
@@ -703,9 +720,13 @@ export const en: Strings = {
   flipToRightPageTitle:
     "Flip to right page: a Hobonichi-style free blank page for reflections (saved below --- at the end of this note; avoid using --- in daily entries)",
   flipToLeftPageTitle: "Flip back to left page (five-year entries)",
+  expandToFocusTitle: "Expand to Focus mode",
+  zenSpreadOpenTitle:
+    "Open book spread: unfold the Hobonichi free right page beside this entry (saved below --- at the end of this note; avoid using --- in daily entries)",
+  zenSpreadCloseTitle: "Close book spread (single-page focus)",
   rightPageBadge: "Free page",
   rightPagePlaceholder:
-    "Free right page · Capture reflections, notes, or quotes when looking back on this day… (Auto-saves)",
+    "Memory lets you recognize “the same self across time”; promise lets you “remain constant despite change.”",
   previewEmptyHint: "Nothing written for this day yet. Switch to edit mode to start writing.",
   otherYearsRefTitle: "Other years on this date",
   noticePopoverSaveFailed: "Failed to save five-year diary section. Check file permissions.",
@@ -757,6 +778,8 @@ export const en: Strings = {
   editorModeSource: "Source mode",
   settingBlurName: "Peek visual effects",
   settingBlurDesc: "Enable frosted backdrop blur and background depth scaling when opening the peek card. Disable on older devices or when hardware acceleration is off.",
+  settingShowCardCharCountName: "Show card word count",
+  settingShowCardCharCountDesc: "Display character count and save status in the top-right corner of year cards across Compact, Peek, and Focus views.",
   settingYearColorsName: "Year colors",
   settingYearColorsDesc: "Assign a unique Morandi color to each year. Colors used by another year are locked.",
   settingYearColorsReset: "Reset defaults",
@@ -849,7 +872,7 @@ export const ja: Strings = {
   focusModeExitTitle: "集中モードを終了 (Esc)",
   prevDay: "前日",
   nextDay: "翌日",
-  focusFooterHint: "自動保存 · Esc で集中モードを終了",
+  focusFooterHint: "自動保存 · ↑↓ 年切替 · 余白クリックで折りたたみ · Esc で終了",
   focusFooterHintMobile: "自動保存",
   densityFocused: "今年",
   densityAll: "5年",
@@ -915,9 +938,13 @@ export const ja: Strings = {
   flipToRightPageTitle:
     "右ページへめくる：ほぼ日手帳のフリーページのように振り返りや感想を自由に記入（同ノート末尾の --- 以下に保存されます／日記本文では --- の使用を控えてください）",
   flipToLeftPageTitle: "左ページ（5年記録）へ戻る",
+  expandToFocusTitle: "集中モードに展開",
+  zenSpreadOpenTitle:
+    "見開きを展開：右側にほぼ日手帳のフリーページを並べて表示（同ノート末尾の --- 以下に保存されます／日記本文では --- の使用を控えてください）",
+  zenSpreadCloseTitle: "見開きを閉じる（単ページ集中へ戻る）",
   rightPageBadge: "フリーページ",
   rightPagePlaceholder:
-    "フリー右ページ · 5年分を振り返って浮かんだ感想やメモを自由に……（自動保存）",
+    "記憶は「時を超えて変わらぬ同じ私」を気づかせ、約束は「移ろいのなかでも揺るがぬ私」を保たせる。",
   previewEmptyHint: "この日の記録はまだありません。右上の編集アイコンから書き始められます。",
   otherYearsRefTitle: "同日の他の年の記録",
   noticePopoverSaveFailed: "5年日記の保存に失敗しました。ファイルの権限を確認してください。",
@@ -969,6 +996,8 @@ export const ja: Strings = {
   editorModeSource: "ソースモード",
   settingBlurName: "ポップオーバー視覚効果",
   settingBlurDesc: "ワイド表示の編集ポップオーバー展開時に背景のぼかしと奥行きズームを有効にします。ハードウェアアクセラレーション無効時や旧端末ではオフにすると軽快になります。",
+  settingShowCardCharCountName: "カードの文字数を表示",
+  settingShowCardCharCountDesc: "コンパクト表示・拡大ポップオーバー・集中ページの年カード右上に文字数と保存状態を表示します。",
   settingYearColorsName: "年の配色",
   settingYearColorsDesc: "各年に 15 色のモランディカラーから専用色を設定します。他の年で使用中の色は重複選択できません。",
   settingYearColorsReset: "デフォルトに戻す",

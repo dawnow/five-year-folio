@@ -9,18 +9,30 @@ import type { YearColorId } from "../../palette";
 import { applyYearColorCssVars } from "../../palette";
 import { EmbeddedSectionEditor } from "./EmbeddedMarkdownEditor";
 import {
+  alignElementAboveMobileKeyboard,
+  animateCardHeightTransitions,
   getSectionHeatLevel,
   getYearRelationBadge,
   getYearSlotIndex,
   playPageTurnIn,
   playPageTurnOut,
+  sampleSpringProgress,
+  stopCardHeightAnimEntry,
 } from "./yearVisuals";
 
 export interface PopoverOpenOptions {
   originRect: OriginRect;
   backgroundEl?: HTMLElement | null;
   enableBackdropBlur?: boolean;
+  skipOpenAnimation?: boolean;
+  initialCollapsed?: boolean;
+  initialRightPage?: boolean;
+  cardLeft?: number;
+  cardTop?: number;
+  cardWidth?: number;
+  cardHeight?: number;
   sourceMode?: boolean;
+  showCardCharCount?: boolean;
   month: number;
   day: number;
   initialYear: number;
@@ -30,38 +42,14 @@ export interface PopoverOpenOptions {
   heatmapThresholds: [number, number, number];
   onSaved?: () => void;
   onClosed?: () => void;
-}
-
-/**
- * Samples an analytical underdamped harmonic oscillator response (0 -> 1)
- * so Web Animations API can render a continuous, organic spring curve with linear easing.
- */
-function sampleSpringProgress(
-  steps = 18,
-  stiffness = 240,
-  damping = 24,
-  durationSec = 0.42
-): number[] {
-  const w0 = Math.sqrt(stiffness);
-  const zeta = damping / (2 * w0);
-  const wd = w0 * Math.sqrt(Math.max(0.01, 1 - zeta * zeta));
-  const samples: number[] = [];
-
-  for (let i = 0; i <= steps; i++) {
-    if (i === 0) {
-      samples.push(0);
-      continue;
-    }
-    if (i === steps) {
-      samples.push(1);
-      continue;
-    }
-    const tSec = (i / steps) * durationSec;
-    const envelope = Math.exp(-zeta * w0 * tSec);
-    const val = 1 - envelope * (Math.cos(wd * tSec) + ((zeta * w0) / wd) * Math.sin(wd * tSec));
-    samples.push(val);
-  }
-  return samples;
+  onExpandToFocus?: (payload: {
+    month: number;
+    day: number;
+    year: number | null;
+    fallbackYear: number;
+    openSpread: boolean;
+    originRect: OriginRect;
+  }) => void;
 }
 
 export class CellEditorPopover {
@@ -69,6 +57,7 @@ export class CellEditorPopover {
   private index: FiveYearIndex;
   private options: PopoverOpenOptions;
   private backdropEl: HTMLElement | null = null;
+  private veilEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
   private backgroundAnim: Animation | null = null;
   private activeYear: number | null;
@@ -93,12 +82,12 @@ export class CellEditorPopover {
   private bodyEl: HTMLElement | null = null;
   private accordionEl: HTMLElement | null = null;
   private rightPageEl: HTMLElement | null = null;
-  private footerEl: HTMLElement | null = null;
-  private statusEl: HTMLElement | null = null;
-  private footerHintEl: HTMLElement | null = null;
   private flipPageBtn: HTMLButtonElement | null = null;
   private outsideTimer: number | null = null;
   private switchToken = 0;
+  private mobileScrollTimers: number[] = [];
+  private mobileAlignWindowUntil = 0;
+  private lastMobileViewportHeight = window.visualViewport?.height ?? window.innerHeight;
   private yearCards = new Map<
     number,
     {
@@ -107,6 +96,7 @@ export class CellEditorPopover {
       countEl: HTMLElement;
       bodyEl: HTMLElement;
       heightAnim: Animation | null;
+      cancelPendingHeightAnim?: (() => void) | null;
     }
   >();
 
@@ -222,7 +212,7 @@ export class CellEditorPopover {
     this.app = app;
     this.index = index;
     this.options = options;
-    this.activeYear = options.initialYear;
+    this.activeYear = options.initialCollapsed ? null : options.initialYear;
     this.lastActiveYear = options.initialYear;
     this.sourceMode = Boolean(options.sourceMode);
   }
@@ -238,12 +228,44 @@ export class CellEditorPopover {
     });
     this.backdropEl = backdrop;
 
-    const card = backdrop.createDiv({ cls: "fyc-popover fyc-peek-card" });
+    const veil = backdrop.createDiv({
+      cls: "fyc-peek-veil",
+      attr: { "aria-hidden": "true" },
+    });
+    this.veilEl = veil;
+
+    const card = backdrop.createDiv({
+      cls: `fyc-popover fyc-peek-card fyc-focus-slot-${getYearSlotIndex(
+        this.options.focusYear,
+        this.options.configuredYears
+      )}`,
+    });
+    if (
+      !Platform.isMobile &&
+      this.options.cardWidth &&
+      this.options.cardHeight &&
+      this.options.cardLeft !== undefined &&
+      this.options.cardTop !== undefined
+    ) {
+      card.setCssProps({
+        "--fyc-peek-left": `${Math.round(this.options.cardLeft)}px`,
+        "--fyc-peek-top": `${Math.round(this.options.cardTop)}px`,
+        "--fyc-peek-width": `${Math.round(this.options.cardWidth)}px`,
+        "--fyc-peek-height": `${Math.round(this.options.cardHeight)}px`,
+      });
+      card.addClass("is-matched-folio-size");
+    }
     applyYearColorCssVars(card, this.options.yearColors, this.options.configuredYears.length);
     card.setAttr("role", "dialog");
     card.setAttr("aria-modal", "true");
     card.setAttr("aria-labelledby", "fyc-popover-dialog-title");
     this.rootEl = card;
+
+    if (Platform.isMobile) {
+      this.lastMobileViewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      window.addEventListener("resize", this.handleMobileViewportResize);
+      window.visualViewport?.addEventListener("resize", this.handleMobileViewportResize);
+    }
 
     this.renderShell();
     this.mountInitialCards();
@@ -325,10 +347,48 @@ export class CellEditorPopover {
   }
 
   private playOpenAnimation(): void {
-    if (!this.backdropEl || !this.rootEl || typeof this.rootEl.animate !== "function") return;
+    if (
+      !this.backdropEl ||
+      !this.veilEl ||
+      !this.rootEl ||
+      typeof this.rootEl.animate !== "function"
+    ) {
+      return;
+    }
+
+    if (this.options.skipOpenAnimation) {
+      this.veilEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 240,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "both",
+      });
+      const bgEl = this.options.backgroundEl;
+      if (
+        !Platform.isMobile &&
+        this.options.enableBackdropBlur !== false &&
+        !this.prefersReducedMotion() &&
+        bgEl &&
+        typeof bgEl.animate === "function"
+      ) {
+        this.resetBackgroundVisual();
+        bgEl.addClass("is-peek-animating");
+        this.backgroundAnim = bgEl.animate(
+          [
+            { transform: "scale(0.985)", opacity: 0.4 },
+            { transform: "scale(0.962)", opacity: 0.86 },
+          ],
+          {
+            duration: 240,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            fill: "forwards",
+          }
+        );
+      }
+      return;
+    }
 
     if (this.prefersReducedMotion()) {
-      this.backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+      this.veilEl.animate([{ opacity: 0 }, { opacity: 1 }], {
         duration: 150,
         easing: "ease-out",
         fill: "both",
@@ -343,7 +403,7 @@ export class CellEditorPopover {
 
     const visualEffectsEnabled = this.options.enableBackdropBlur !== false;
     if (!visualEffectsEnabled) {
-      this.backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+      this.veilEl.animate([{ opacity: 0 }, { opacity: 1 }], {
         duration: 160,
         easing: "ease-out",
         fill: "both",
@@ -384,7 +444,7 @@ export class CellEditorPopover {
     }
 
     // 2. Soft frosted backdrop veil
-    this.backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+    this.veilEl.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 240,
       easing: "cubic-bezier(0.22, 1, 0.36, 1)",
       fill: "both",
@@ -450,24 +510,23 @@ export class CellEditorPopover {
         { duration: 220, delay: 70, easing: staggerEase, fill: "both" }
       );
     }
-    if (this.footerEl && typeof this.footerEl.animate === "function") {
-      this.footerEl.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 180,
-        delay: 100,
-        easing: "ease-out",
-        fill: "both",
-      });
-    }
   }
 
   private async playCloseAnimation(): Promise<void> {
-    if (!this.backdropEl || !this.rootEl || typeof this.rootEl.animate !== "function") return;
+    if (
+      !this.backdropEl ||
+      !this.veilEl ||
+      !this.rootEl ||
+      typeof this.rootEl.animate !== "function"
+    ) {
+      return;
+    }
 
     const anims: Promise<unknown>[] = [];
 
     if (this.prefersReducedMotion()) {
       this.resetBackgroundVisual();
-      const bgAnim = this.backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+      const bgAnim = this.veilEl.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 140,
         easing: "ease-in",
         fill: "forwards",
@@ -484,7 +543,7 @@ export class CellEditorPopover {
 
     const visualEffectsEnabled = this.options.enableBackdropBlur !== false;
     if (!visualEffectsEnabled) {
-      const bgAnim = this.backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+      const bgAnim = this.veilEl.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 170,
         easing: "ease-out",
         fill: "forwards",
@@ -531,7 +590,7 @@ export class CellEditorPopover {
       anims.push(closeBgAnim.finished);
     }
 
-    const bgAnim = this.backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+    const bgAnim = this.veilEl.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: 230,
       easing: "ease-out",
       fill: "forwards",
@@ -540,13 +599,6 @@ export class CellEditorPopover {
 
     if (this.bodyEl && typeof this.bodyEl.animate === "function") {
       this.bodyEl.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 110,
-        easing: "ease-in",
-        fill: "forwards",
-      });
-    }
-    if (this.footerEl && typeof this.footerEl.animate === "function") {
-      this.footerEl.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 110,
         easing: "ease-in",
         fill: "forwards",
@@ -590,12 +642,16 @@ export class CellEditorPopover {
   private updateFlipPageButton(): void {
     if (!this.flipPageBtn) return;
     const strings = t();
+    const nextIcon = this.isRightPage ? "panel-right-close" : "panel-right-open";
+    if (this.flipPageBtn.dataset.fycIcon !== nextIcon) {
+      this.flipPageBtn.dataset.fycIcon = nextIcon;
+      setIcon(this.flipPageBtn, nextIcon);
+    }
     const hasRightContent = this.isRightPage
       ? computeContentMetrics(this.rightDraftContent).hasContent
       : Boolean(this.getEntry()?.rightPage?.hasContent);
-    setIcon(this.flipPageBtn, this.isRightPage ? "panel-left" : "panel-right");
     this.flipPageBtn.toggleClass("is-active", this.isRightPage);
-    this.flipPageBtn.toggleClass("has-right-page", hasRightContent);
+    this.flipPageBtn.toggleClass("has-right-page", !this.isRightPage && hasRightContent);
     this.flipPageBtn.setAttr("aria-pressed", String(this.isRightPage));
     this.flipPageBtn.setAttr(
       "title",
@@ -619,22 +675,9 @@ export class CellEditorPopover {
       text: formatMonthDay(this.options.month, this.options.day),
       attr: { id: "fyc-popover-dialog-title" },
     });
-    this.progressEl = titleGroup.createSpan({ cls: "fyc-popover-progress" });
 
-    const actions = header.createDiv({ cls: "fyc-popover-header-actions" });
-
-    const flipBtn = actions.createEl("button", {
-      cls: "fyc-icon-btn fyc-flip-page-btn",
-      attr: { type: "button", title: strings.flipToRightPageTitle, "aria-pressed": "false" },
-    });
-    flipBtn.addEventListener("click", () => {
-      void this.toggleRightPage();
-    });
-    this.flipPageBtn = flipBtn;
-    this.updateFlipPageButton();
-
-    const openFileBtn = actions.createEl("button", {
-      cls: "fyc-icon-btn",
+    const openFileBtn = titleGroup.createEl("button", {
+      cls: "fyc-icon-btn fyc-inline-open-note-btn",
       attr: { type: "button", title: strings.openHeadingTitle },
     });
     setIcon(openFileBtn, "file-symlink");
@@ -662,17 +705,47 @@ export class CellEditorPopover {
       })();
     });
 
-    const closeBtn = actions.createEl("button", {
-      cls: "fyc-icon-btn",
-      attr: { type: "button", title: strings.closeTitle },
+    this.progressEl = titleGroup.createSpan({ cls: "fyc-popover-progress" });
+
+    const actions = header.createDiv({ cls: "fyc-popover-header-actions" });
+
+    const flipBtn = actions.createEl("button", {
+      cls: "fyc-icon-btn fyc-flip-page-btn",
+      attr: { type: "button", title: strings.flipToRightPageTitle, "aria-pressed": "false" },
     });
-    setIcon(closeBtn, "x");
-    closeBtn.addEventListener("click", () => {
-      void this.commitAndClose();
+    flipBtn.addEventListener("click", () => {
+      void this.toggleRightPage();
     });
+    this.flipPageBtn = flipBtn;
+    this.updateFlipPageButton();
+
+    if (this.options.onExpandToFocus && !Platform.isMobile) {
+      const expandBtn = actions.createEl("button", {
+        cls: "fyc-icon-btn",
+        attr: { type: "button", title: strings.expandToFocusTitle },
+      });
+      setIcon(expandBtn, "maximize-2");
+      expandBtn.addEventListener("click", () => {
+        void this.commitAndExpandToFocus();
+      });
+    }
+
+    if (Platform.isMobile) {
+      const closeBtn = actions.createEl("button", {
+        cls: "fyc-icon-btn",
+        attr: { type: "button", title: strings.closeTitle },
+      });
+      setIcon(closeBtn, "x");
+      closeBtn.addEventListener("click", () => {
+        void this.commitAndClose();
+      });
+    }
 
     const body = root.createDiv({ cls: "fyc-popover-body fyc-popover-accordion" });
     this.bodyEl = body;
+    if (Platform.isMobile) {
+      body.addEventListener("touchmove", this.handleMobileTouchMove, { passive: true });
+    }
     const accordionList = body.createDiv({ cls: "fyc-popover-accordion-list" });
     this.accordionEl = accordionList;
     this.rightPageEl = body.createDiv({ cls: "fyc-popover-right-page is-hidden" });
@@ -714,6 +787,10 @@ export class CellEditorPopover {
       const cardActions = cardHeader.createDiv({ cls: "fyc-year-card-actions" });
       const countEl = cardActions.createSpan({ cls: "fyc-char-count" });
       const cardBodyEl = cardEl.createDiv({ cls: "fyc-year-card-body" });
+      cardEl.createDiv({
+        cls: "fyc-year-card-accent",
+        attr: { "aria-hidden": "true" },
+      });
 
       cardEl.addEventListener("click", (evt) => {
         evt.stopPropagation();
@@ -730,14 +807,6 @@ export class CellEditorPopover {
       });
     }
 
-    const footer = root.createDiv({ cls: "fyc-popover-footer" });
-    this.footerEl = footer;
-    this.statusEl = footer.createSpan({ cls: "fyc-popover-status" });
-    this.footerHintEl = footer.createSpan({
-      cls: "fyc-popover-hint",
-      text: Platform.isMobile ? strings.popoverFooterHintMobile : strings.popoverFooterHint,
-    });
-
     root.addEventListener("click", (evt) => {
       if (this.isRightPage || this.activeYear === null || this.isClosing || this.isClosed) return;
       const target = evt.target as HTMLElement | null;
@@ -747,7 +816,7 @@ export class CellEditorPopover {
         target === root ||
         target === body ||
         target === accordionList ||
-        Boolean(target.closest(".fyc-popover-header, .fyc-popover-footer"));
+        Boolean(target.closest(".fyc-popover-header"));
       if (!isCollapseZone) return;
       const sel = window.getSelection();
       if (sel && sel.type === "Range" && sel.toString().length > 0) return;
@@ -755,52 +824,100 @@ export class CellEditorPopover {
     });
   }
 
+  private clearMobileScrollTimers(): void {
+    for (const timerId of this.mobileScrollTimers) {
+      window.clearTimeout(timerId);
+    }
+    this.mobileScrollTimers = [];
+  }
+
+  private alignCardAboveMobileKeyboard(
+    year: number,
+    behavior: ScrollBehavior = "smooth"
+  ): void {
+    if (this.isClosed || this.isClosing || !Platform.isMobile || this.isRightPage) return;
+    if (this.activeYear !== year || !this.bodyEl) return;
+    const nodes = this.yearCards.get(year);
+    if (!nodes) return;
+    alignElementAboveMobileKeyboard(this.bodyEl, nodes.cardEl, {
+      behavior,
+      reducedMotion: this.prefersReducedMotion(),
+    });
+  }
+
+  private scheduleMobileCardAlign(year: number): void {
+    if (this.isClosed || this.isClosing || !Platform.isMobile) return;
+    this.clearMobileScrollTimers();
+    this.mobileAlignWindowUntil = Date.now() + 1000;
+    window.requestAnimationFrame(() => this.alignCardAboveMobileKeyboard(year, "smooth"));
+    for (const delayMs of [180, 340, 540]) {
+      const timerId = window.setTimeout(() => {
+        this.alignCardAboveMobileKeyboard(year, "smooth");
+      }, delayMs);
+      this.mobileScrollTimers.push(timerId);
+    }
+  }
+
+  private handleMobileViewportResize = (): void => {
+    if (this.isClosed || this.isClosing || !Platform.isMobile || this.isRightPage) return;
+    const currentHeight = window.visualViewport?.height ?? window.innerHeight;
+    if (
+      this.activeYear !== null &&
+      (Date.now() < this.mobileAlignWindowUntil || currentHeight < this.lastMobileViewportHeight - 60)
+    ) {
+      this.alignCardAboveMobileKeyboard(this.activeYear, "smooth");
+    }
+    this.lastMobileViewportHeight = currentHeight;
+  };
+
+  private handleMobileTouchMove = (): void => {
+    this.clearMobileScrollTimers();
+    this.mobileAlignWindowUntil = 0;
+  };
+
+  private syncListEditingState(): void {
+    const isEditingCard = this.activeYear !== null && !this.isRightPage;
+    this.accordionEl?.toggleClass("has-editing-card", isEditingCard);
+    if (Platform.isMobile) {
+      this.bodyEl?.toggleClass("is-mobile-editing", isEditingCard);
+    }
+  }
+
   private stopCardHeightAnimation(year: number): void {
     const nodes = this.yearCards.get(year);
     if (!nodes) return;
-    if (nodes.heightAnim) {
-      nodes.heightAnim.cancel();
-      nodes.heightAnim = null;
-    }
-    nodes.bodyEl.removeClass("is-height-animating");
+    stopCardHeightAnimEntry(nodes);
   }
 
-  private animateCardHeight(
-    year: number,
-    fromHeight: number,
-    toHeight: number,
-    durationMs: number
-  ): Animation | null {
-    const nodes = this.yearCards.get(year);
-    if (!nodes) return null;
-    this.stopCardHeightAnimation(year);
-    if (
-      this.prefersReducedMotion() ||
-      typeof nodes.bodyEl.animate !== "function" ||
-      fromHeight <= 0 ||
-      toHeight <= 0 ||
-      Math.abs(toHeight - fromHeight) < 2
-    ) {
-      return null;
+  private snapshotAllCardHeights(): Map<number, number> {
+    const heights = new Map<number, number>();
+    for (const [cardYear, nodes] of this.yearCards.entries()) {
+      heights.set(cardYear, nodes.cardEl.getBoundingClientRect().height);
     }
-    nodes.bodyEl.addClass("is-height-animating");
-    const anim = nodes.bodyEl.animate(
-      [{ height: `${fromHeight.toFixed(1)}px` }, { height: `${toHeight.toFixed(1)}px` }],
-      {
-        duration: durationMs,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-      }
-    );
-    nodes.heightAnim = anim;
-    const cleanup = () => {
-      if (nodes.heightAnim === anim) {
-        nodes.heightAnim = null;
-      }
-      nodes.bodyEl.removeClass("is-height-animating");
-    };
-    anim.onfinish = cleanup;
-    anim.oncancel = cleanup;
-    return anim;
+    for (const cardYear of this.yearCards.keys()) {
+      this.stopCardHeightAnimation(cardYear);
+    }
+    return heights;
+  }
+
+  private animateAllCardHeights(
+    beforeHeights: Map<number, number>,
+    durationMs: number,
+    options?: {
+      alignToNextFrame?: boolean;
+      revealEl?: Element | null;
+      revealFromOpacity?: number;
+      revealTranslateY?: number;
+    }
+  ): Promise<void> {
+    return animateCardHeightTransitions(this.yearCards.entries(), beforeHeights, {
+      durationMs,
+      reducedMotion: this.prefersReducedMotion(),
+      alignToNextFrame: options?.alignToNextFrame,
+      revealEl: options?.revealEl,
+      revealFromOpacity: options?.revealFromOpacity,
+      revealTranslateY: options?.revealTranslateY,
+    });
   }
 
   private applyCardHeatClasses(cardEl: HTMLElement, level: number, hasContent: boolean): void {
@@ -831,16 +948,23 @@ export class CellEditorPopover {
     );
   }
 
-  private updateActiveCardIndicators(): void {
+  private updateActiveCardIndicators(stateLabel?: string): void {
     if (this.activeYear === null) return;
     const nodes = this.yearCards.get(this.activeYear);
     if (!nodes) return;
     const strings = t();
+    const showCount = this.options.showCardCharCount !== false;
     const { charCount } = computeContentMetrics(this.draftContent);
     const hasContent = charCount > 0;
     const level = getCharCountLevel(charCount, this.options.heatmapThresholds);
     this.applyCardHeatClasses(nodes.cardEl, level, hasContent);
-    nodes.countEl.setText(hasContent ? strings.charCount(charCount) : "");
+    if (!showCount) {
+      nodes.countEl.setText("");
+    } else if (stateLabel) {
+      nodes.countEl.setText(strings.charCountWithState(charCount, stateLabel));
+    } else {
+      nodes.countEl.setText(hasContent ? strings.charCount(charCount) : "");
+    }
     this.updateProgress();
   }
 
@@ -848,6 +972,7 @@ export class CellEditorPopover {
     const nodes = this.yearCards.get(year);
     if (!nodes) return;
     const strings = t();
+    const showCount = this.options.showCardCharCount !== false;
     const entry = this.getEntry();
     const section = entry?.sections.get(year);
     const hasContent = Boolean(section?.hasContent);
@@ -856,7 +981,9 @@ export class CellEditorPopover {
     nodes.cardEl.removeClass("is-editing");
     nodes.bodyEl.empty();
     this.applyCardHeatClasses(nodes.cardEl, level, hasContent);
-    nodes.countEl.setText(hasContent && section ? strings.charCount(section.charCount) : "");
+    nodes.countEl.setText(
+      showCount && hasContent && section ? strings.charCount(section.charCount) : ""
+    );
 
     if (hasContent && section) {
       const summary = stripMarkdownForPreview(section.content, strings.imagePlaceholder);
@@ -874,8 +1001,7 @@ export class CellEditorPopover {
 
   private mountActiveCard(
     year: number,
-    focusPos: "start" | "end",
-    animateEntrance: boolean
+    focusPos: "start" | "end"
   ): void {
     const nodes = this.yearCards.get(year);
     if (!nodes) return;
@@ -891,7 +1017,6 @@ export class CellEditorPopover {
     nodes.cardEl.addClass("is-editing");
     nodes.bodyEl.empty();
     this.updateActiveCardIndicators();
-    this.updateFooterStatus();
 
     const entryAf = entry?.filePath ? this.app.vault.getAbstractFileByPath(entry.filePath) : null;
     const entryFile = entryAf instanceof TFile ? entryAf : null;
@@ -907,16 +1032,19 @@ export class CellEditorPopover {
       onChange: (value, composing) => {
         this.draftContent = value;
         if (!composing) {
-          this.updateActiveCardIndicators();
-          this.updateFooterStatus(strings.stateEditing);
+          this.updateActiveCardIndicators(strings.stateEditing);
           this.scheduleAutoSave();
         }
       },
       onCompositionEnd: (value) => {
         this.draftContent = value;
-        this.updateActiveCardIndicators();
-        this.updateFooterStatus(strings.stateEditing);
+        this.updateActiveCardIndicators(strings.stateEditing);
         this.scheduleAutoSave();
+      },
+      onFocus: () => {
+        if (Platform.isMobile && this.activeYear === year) {
+          this.scheduleMobileCardAlign(year);
+        }
       },
       onSubmitOrEscape: () => {
         void this.commitAndClose();
@@ -924,24 +1052,9 @@ export class CellEditorPopover {
     });
     this.editor = embeddedEditor;
 
-    if (animateEntrance && !this.prefersReducedMotion()) {
-      const editorEl = nodes.bodyEl.firstElementChild;
-      if (editorEl && typeof editorEl.animate === "function") {
-        editorEl.animate(
-          [
-            { opacity: 0.35, transform: "translate3d(0, 4px, 0)" },
-            { opacity: 1, transform: "translate3d(0, 0, 0)" },
-          ],
-          {
-            duration: 210,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          }
-        );
-      }
-    }
-
     if (Platform.isMobile) {
       embeddedEditor.focus(focusPos);
+      this.scheduleMobileCardAlign(year);
     } else {
       window.requestAnimationFrame(() => {
         if (!this.isClosed && !this.isClosing && this.editor === embeddedEditor) {
@@ -952,13 +1065,28 @@ export class CellEditorPopover {
   }
 
   private mountInitialCards(): void {
+    if (this.options.initialRightPage && this.accordionEl && this.rightPageEl) {
+      for (const year of this.options.configuredYears) {
+        this.renderCollapsedCard(year);
+      }
+      this.syncListEditingState();
+      this.accordionEl.addClass("is-hidden");
+      this.isRightPage = true;
+      const targetRightHeight = Math.max(260, (this.options.cardHeight ?? 560) - 90);
+      this.mountRightPageEditor(targetRightHeight, false);
+      this.updateProgress();
+      this.updateFlipPageButton();
+      return;
+    }
+
     for (const year of this.options.configuredYears) {
       if (year === this.activeYear) {
-        this.mountActiveCard(year, "end", false);
+        this.mountActiveCard(year, "end");
       } else {
         this.renderCollapsedCard(year);
       }
     }
+    this.syncListEditingState();
     this.updateProgress();
     if (this.options.configuredYears.length > 5 && this.activeYear !== null) {
       const scrollYear = this.activeYear;
@@ -978,17 +1106,19 @@ export class CellEditorPopover {
     if (this.activeYear === null || this.isClosing || this.isClosed) return;
     const token = options?.keepToken ? this.switchToken : ++this.switchToken;
     this.clearDebounce();
+    this.clearMobileScrollTimers();
+    this.mobileAlignWindowUntil = 0;
 
     const prevYear = this.activeYear;
     await this.commitCurrentIfDirty(true);
     if (this.isClosed || this.isClosing || token !== this.switchToken) return;
 
+    const beforeHeights = this.snapshotAllCardHeights();
     const prevNodes = this.yearCards.get(prevYear);
-    this.stopCardHeightAnimation(prevYear);
-    const prevStartH = prevNodes ? prevNodes.bodyEl.getBoundingClientRect().height : 0;
 
     this.disposeBodyEditor();
     this.activeYear = null;
+    this.syncListEditingState();
     this.draftContent = "";
     this.lastSavedContent = "";
 
@@ -996,22 +1126,15 @@ export class CellEditorPopover {
       this.renderCollapsedCard(prevYear);
     }
     this.updateProgress();
-    this.updateFooterStatus();
 
-    const durationMs = options?.durationMs ?? 240;
-    const prevEndH = prevNodes ? prevNodes.bodyEl.getBoundingClientRect().height : 0;
-    if (prevNodes) {
-      const anim = this.animateCardHeight(prevYear, prevStartH, prevEndH, durationMs);
-      const summaryEl = prevNodes.bodyEl.firstElementChild;
-      if (!this.prefersReducedMotion() && summaryEl && typeof summaryEl.animate === "function") {
-        summaryEl.animate([{ opacity: 0.45 }, { opacity: 1 }], {
-          duration: Math.min(180, durationMs),
-          easing: "ease-out",
-        });
-      }
-      if (options?.awaitAnimation && anim) {
-        await anim.finished.catch(() => undefined);
-      }
+    const durationMs = options?.durationMs ?? 190;
+    const animDone = this.animateAllCardHeights(beforeHeights, durationMs, {
+      alignToNextFrame: false,
+      revealEl: prevNodes?.bodyEl.firstElementChild,
+      revealFromOpacity: 0.45,
+    });
+    if (options?.awaitAnimation) {
+      await animDone;
     }
   }
 
@@ -1033,48 +1156,92 @@ export class CellEditorPopover {
     const nextNodes = this.yearCards.get(targetYear);
     if (!nextNodes) return;
 
-    if (prevYear !== null) {
-      this.stopCardHeightAnimation(prevYear);
-    }
-    this.stopCardHeightAnimation(targetYear);
-    const prevStartH = prevNodes ? prevNodes.bodyEl.getBoundingClientRect().height : 0;
-    const nextStartH = nextNodes.bodyEl.getBoundingClientRect().height;
+    const beforeHeights = this.snapshotAllCardHeights();
 
     this.disposeBodyEditor();
     this.activeYear = targetYear;
     this.lastActiveYear = targetYear;
+    this.syncListEditingState();
 
     if (prevYear !== null && prevNodes) {
       this.renderCollapsedCard(prevYear);
     }
-    this.mountActiveCard(targetYear, focusPos, true);
+    this.mountActiveCard(targetYear, focusPos);
     this.updateProgress();
 
-    const prevEndH = prevNodes ? prevNodes.bodyEl.getBoundingClientRect().height : 0;
-    const nextEndH = nextNodes.bodyEl.getBoundingClientRect().height;
-
-    if (prevYear !== null && prevNodes) {
-      this.animateCardHeight(prevYear, prevStartH, prevEndH, 240);
-      const summaryEl = prevNodes.bodyEl.firstElementChild;
-      if (!this.prefersReducedMotion() && summaryEl && typeof summaryEl.animate === "function") {
-        summaryEl.animate([{ opacity: 0.45 }, { opacity: 1 }], {
-          duration: 180,
-          easing: "ease-out",
-        });
-      }
-    }
-    this.animateCardHeight(targetYear, nextStartH, nextEndH, 280);
-
-    nextNodes.cardEl.scrollIntoView({
-      block: "nearest",
-      behavior: this.prefersReducedMotion() ? "auto" : "smooth",
+    void this.animateAllCardHeights(beforeHeights, 220, {
+      alignToNextFrame: true,
+      revealEl: nextNodes.bodyEl.firstElementChild,
+      revealFromOpacity: 0.4,
+      revealTranslateY: 3,
     });
+
+    if (!Platform.isMobile && !this.rootEl?.hasClass("is-matched-folio-size")) {
+      nextNodes.cardEl.scrollIntoView({
+        block: "nearest",
+        behavior: "auto",
+      });
+    }
   }
 
   private disposeBodyEditor(): void {
     if (this.editor) {
       this.editor.destroy();
       this.editor = null;
+    }
+  }
+
+  private mountRightPageEditor(targetRightHeight: number, autoFocus: boolean): void {
+    if (!this.rightPageEl) return;
+    const strings = t();
+    const entry = this.getEntry();
+    this.rightLastSavedContent = entry?.rightPage?.content ?? "";
+    this.rightDraftContent = this.rightLastSavedContent;
+
+    this.rightPageEl.removeClass("is-hidden");
+    this.rightPageEl.empty();
+    this.rightPageEl.setCssProps({
+      "--fyc-right-page-min-height": `${targetRightHeight}px`,
+    });
+
+    const entryAf = entry?.filePath ? this.app.vault.getAbstractFileByPath(entry.filePath) : null;
+    const entryFile = entryAf instanceof TFile ? entryAf : null;
+
+    const rightEd = new EmbeddedSectionEditor({
+      app: this.app,
+      containerEl: this.rightPageEl,
+      file: entryFile,
+      value: this.rightDraftContent,
+      placeholder: strings.rightPagePlaceholder,
+      sourceMode: this.sourceMode,
+      minHeightPx: Math.max(240, targetRightHeight - 8),
+      onChange: (value, composing) => {
+        this.rightDraftContent = value;
+        this.updateFlipPageButton();
+        if (!composing) {
+          this.scheduleAutoSave();
+        }
+      },
+      onCompositionEnd: (value) => {
+        this.rightDraftContent = value;
+        this.updateFlipPageButton();
+        this.scheduleAutoSave();
+      },
+      onSubmitOrEscape: () => {
+        void this.commitAndClose();
+      },
+    });
+    this.rightEditor = rightEd;
+
+    if (!autoFocus) return;
+    if (Platform.isMobile) {
+      rightEd.focus(true);
+    } else {
+      window.requestAnimationFrame(() => {
+        if (!this.isClosed && !this.isClosing && this.rightEditor === rightEd) {
+          rightEd.focus(true);
+        }
+      });
     }
   }
 
@@ -1099,7 +1266,6 @@ export class CellEditorPopover {
     try {
       const token = ++this.switchToken;
       this.clearDebounce();
-      const strings = t();
 
       if (!this.isRightPage) {
         if (this.activeYear !== null) {
@@ -1125,65 +1291,12 @@ export class CellEditorPopover {
         if (this.isClosed || this.isClosing || token !== this.switchToken) return;
 
         this.isRightPage = true;
-        const entry = this.getEntry();
-        this.rightLastSavedContent = entry?.rightPage?.content ?? "";
-        this.rightDraftContent = this.rightLastSavedContent;
-
-        this.rightPageEl.removeClass("is-hidden");
-        this.rightPageEl.empty();
-        this.rightPageEl.setCssProps({
-          "--fyc-right-page-min-height": `${targetRightHeight}px`,
-        });
-
-        const entryAf = entry?.filePath ? this.app.vault.getAbstractFileByPath(entry.filePath) : null;
-        const entryFile = entryAf instanceof TFile ? entryAf : null;
-
-        const rightEd = new EmbeddedSectionEditor({
-          app: this.app,
-          containerEl: this.rightPageEl,
-          file: entryFile,
-          value: this.rightDraftContent,
-          placeholder: strings.rightPagePlaceholder,
-          sourceMode: this.sourceMode,
-          minHeightPx: Math.max(240, targetRightHeight - 8),
-          onChange: (value, composing) => {
-            this.rightDraftContent = value;
-            this.updateFlipPageButton();
-            if (!composing) {
-              this.scheduleAutoSave();
-            }
-          },
-          onCompositionEnd: (value) => {
-            this.rightDraftContent = value;
-            this.updateFlipPageButton();
-            this.scheduleAutoSave();
-          },
-          onSubmitOrEscape: () => {
-            void this.commitAndClose();
-          },
-        });
-        this.rightEditor = rightEd;
+        this.mountRightPageEditor(targetRightHeight, true);
 
         this.updateProgress();
         this.updateFlipPageButton();
-        this.updateFooterStatus();
-        if (this.footerHintEl) {
-          this.footerHintEl.setText(
-            Platform.isMobile ? strings.popoverFooterHintMobile : strings.rightPageFooterHint
-          );
-        }
 
         playPageTurnIn(this.rightPageEl, "to-right");
-
-        if (Platform.isMobile) {
-          rightEd.focus(true);
-        } else {
-          window.requestAnimationFrame(() => {
-            if (!this.isClosed && !this.isClosing && this.rightEditor === rightEd) {
-              rightEd.focus(true);
-            }
-          });
-        }
         return;
       }
 
@@ -1200,6 +1313,7 @@ export class CellEditorPopover {
 
       this.isRightPage = false;
       this.accordionEl.removeClass("is-hidden");
+      this.syncListEditingState();
 
       for (const year of this.options.configuredYears) {
         if (year !== this.activeYear) {
@@ -1207,41 +1321,14 @@ export class CellEditorPopover {
         }
       }
       if (this.activeYear !== null) {
-        this.mountActiveCard(this.activeYear, "end", false);
+        this.mountActiveCard(this.activeYear, "end");
       }
       this.updateProgress();
       this.updateFlipPageButton();
-      this.updateFooterStatus();
-      if (this.footerHintEl) {
-        this.footerHintEl.setText(
-          Platform.isMobile ? strings.popoverFooterHintMobile : strings.popoverFooterHint
-        );
-      }
 
       playPageTurnIn(this.accordionEl, "to-left");
     } finally {
       this.isFlippingPage = false;
-    }
-  }
-
-  private updateFooterStatus(stateLabel?: string): void {
-    if (!this.statusEl) return;
-    if (this.isRightPage || this.activeYear === null) {
-      this.statusEl.setText("");
-      return;
-    }
-    const strings = t();
-    const { charCount } = computeContentMetrics(this.draftContent);
-    if (stateLabel) {
-      this.statusEl.setText(strings.charCountWithState(charCount, stateLabel));
-    } else if (this.activeSavePromise) {
-      this.statusEl.setText(strings.charCountWithState(charCount, strings.stateSaving));
-    } else if (this.isDirty()) {
-      this.statusEl.setText(strings.charCountWithState(charCount, strings.stateEditing));
-    } else if (this.hadAnySave) {
-      this.statusEl.setText(strings.charCountWithState(charCount, strings.stateAutoSaved));
-    } else {
-      this.statusEl.setText(strings.charCount(charCount));
     }
   }
 
@@ -1258,7 +1345,7 @@ export class CellEditorPopover {
     const strings = t();
     const snapshot = this.draftContent;
     const targetYear = this.activeYear;
-    this.updateFooterStatus(strings.stateSaving);
+    this.updateActiveCardIndicators(strings.stateSaving);
 
     const saveTask = this.index
       .saveYearContent(this.options.month, this.options.day, targetYear, snapshot, { silent })
@@ -1274,8 +1361,7 @@ export class CellEditorPopover {
         }
         this.options.onSaved?.();
         if (!this.isClosed && !this.isClosing) {
-          this.updateActiveCardIndicators();
-          this.updateFooterStatus(
+          this.updateActiveCardIndicators(
             this.draftContent === snapshot ? strings.stateAutoSaved : strings.stateEditing
           );
         }
@@ -1284,7 +1370,7 @@ export class CellEditorPopover {
         console.error("Failed to save five-year diary section:", err);
         new Notice(strings.noticePopoverSaveFailed);
         if (!this.isClosed && !this.isClosing) {
-          this.updateFooterStatus(strings.stateSaveFailed);
+          this.updateActiveCardIndicators(strings.stateSaveFailed);
         }
       })
       .finally(() => {
@@ -1368,9 +1454,9 @@ export class CellEditorPopover {
     this.options.onClosed?.();
   }
 
-  destroy(): void {
-    if (this.isClosed) return;
-    this.isClosed = true;
+  async commitAndExpandToFocus(): Promise<void> {
+    if (this.isClosed || this.isClosing || !this.options.onExpandToFocus) return;
+    this.isClosing = true;
     this.clearDebounce();
     if (this.outsideTimer !== null) {
       window.clearTimeout(this.outsideTimer);
@@ -1378,6 +1464,78 @@ export class CellEditorPopover {
     }
     window.removeEventListener("keydown", this.handleWindowKeyDown, true);
     activeDocument.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
+    if (this.isRightPage && this.rightEditor) {
+      this.rightDraftContent = this.rightEditor.getValue();
+    } else if (this.editor) {
+      this.draftContent = this.editor.getValue();
+    }
+
+    const commitPromise = this.isRightPage
+      ? this.commitRightPageIfDirty(true)
+      : this.commitCurrentIfDirty(true);
+    await commitPromise;
+
+    const rect = this.rootEl?.getBoundingClientRect();
+    const peekRect: OriginRect = rect
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      : { left: 0, top: 0, width: 0, height: 0 };
+
+    const targetYear = this.isRightPage ? null : this.activeYear;
+    const fallbackYear = this.lastActiveYear;
+    const openSpread = this.isRightPage;
+    const onExpand = this.options.onExpandToFocus;
+
+    this.rootEl?.remove();
+    this.rootEl = null;
+
+    const exitingBackdrop = this.backdropEl;
+    this.backdropEl = null;
+    if (exitingBackdrop) {
+      exitingBackdrop.addClass("is-exiting");
+      exitingBackdrop.addClass("is-no-blur");
+      if (!this.prefersReducedMotion() && typeof exitingBackdrop.animate === "function") {
+        const fadeAnim = exitingBackdrop.animate([{ opacity: 0.45 }, { opacity: 0 }], {
+          duration: 140,
+          easing: "ease-out",
+          fill: "forwards",
+        });
+        const removeBackdrop = () => exitingBackdrop.remove();
+        fadeAnim.onfinish = removeBackdrop;
+        fadeAnim.oncancel = removeBackdrop;
+      } else {
+        exitingBackdrop.remove();
+      }
+    }
+
+    this.destroy();
+    this.options.onClosed?.();
+    onExpand({
+      month: this.options.month,
+      day: this.options.day,
+      year: targetYear,
+      fallbackYear,
+      openSpread,
+      originRect: peekRect,
+    });
+  }
+
+  destroy(): void {
+    if (this.isClosed) return;
+    this.isClosed = true;
+    this.clearDebounce();
+    this.clearMobileScrollTimers();
+    this.mobileAlignWindowUntil = 0;
+    if (this.outsideTimer !== null) {
+      window.clearTimeout(this.outsideTimer);
+      this.outsideTimer = null;
+    }
+    window.removeEventListener("keydown", this.handleWindowKeyDown, true);
+    activeDocument.removeEventListener("pointerdown", this.handleOutsidePointerDown, true);
+    if (Platform.isMobile) {
+      window.removeEventListener("resize", this.handleMobileViewportResize);
+      window.visualViewport?.removeEventListener("resize", this.handleMobileViewportResize);
+      this.bodyEl?.removeEventListener("touchmove", this.handleMobileTouchMove);
+    }
     for (const year of this.yearCards.keys()) {
       this.stopCardHeightAnimation(year);
     }
@@ -1388,10 +1546,14 @@ export class CellEditorPopover {
     if (this.backdropEl) {
       this.backdropEl.remove();
       this.backdropEl = null;
+      this.veilEl = null;
       this.rootEl = null;
     } else if (this.rootEl) {
       this.rootEl.remove();
+      this.veilEl = null;
       this.rootEl = null;
+    } else {
+      this.veilEl = null;
     }
   }
 }

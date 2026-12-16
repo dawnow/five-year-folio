@@ -747,22 +747,26 @@ export class EmbeddedSectionEditor {
     const mode: "keep" | "start" | "end" =
       position === true ? "end" : position === false ? "keep" : position;
 
-    const focusCm = (cm: EditorView) => {
+    const focusCm = (cm: EditorView, preventScroll: boolean) => {
       if (mode === "end") {
         const end = cm.state.doc.length;
         cm.dispatch({ selection: EditorSelection.cursor(end) });
       } else if (mode === "start") {
         cm.dispatch({ selection: EditorSelection.cursor(0) });
       }
-      cm.focus();
+      if (preventScroll && typeof cm.contentDOM.focus === "function") {
+        cm.contentDOM.focus({ preventScroll: true });
+      } else {
+        cm.focus();
+      }
       this.setActiveEditor();
     };
 
     if (Platform.isMobile) {
       if (this.nativeEditor?.cm) {
-        focusCm(this.nativeEditor.cm);
+        focusCm(this.nativeEditor.cm, false);
       } else if (this.pureCmView) {
-        focusCm(this.pureCmView);
+        focusCm(this.pureCmView, false);
       } else if (this.fallbackTextarea) {
         this.fallbackTextarea.focus({ preventScroll: true });
       }
@@ -770,9 +774,9 @@ export class EmbeddedSectionEditor {
     }
 
     if (this.nativeEditor?.cm) {
-      focusCm(this.nativeEditor.cm);
+      focusCm(this.nativeEditor.cm, true);
     } else if (this.pureCmView) {
-      focusCm(this.pureCmView);
+      focusCm(this.pureCmView, true);
     } else if (this.fallbackTextarea) {
       this.fallbackTextarea.focus({ preventScroll: true });
       if (mode === "end") {

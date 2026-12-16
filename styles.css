@@ -407,6 +407,23 @@
   height: 15px;
 }
 
+.fyc-inline-open-note-btn {
+  width: 22px;
+  height: 22px;
+  opacity: 0.62;
+  flex-shrink: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.fyc-inline-open-note-btn:hover {
+  opacity: 1;
+}
+
+.fyc-inline-open-note-btn svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+
 .fyc-btn {
   display: inline-flex;
   align-items: center;
@@ -446,42 +463,6 @@
 }
 .fyc-btn-primary:hover {
   background: var(--interactive-accent-hover);
-}
-
-.fyc-focus-mode-btn {
-  background: var(--background-secondary);
-  color: var(--text-muted);
-  border: var(--fyc-border);
-  padding: 0 10px;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
-}
-
-.fyc-focus-mode-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.fyc-focus-mode-btn.is-active {
-  background: color-mix(in srgb, var(--fyc-focus-color) 16%, var(--background-primary));
-  color: color-mix(in srgb, var(--fyc-focus-color) 70%, #000000);
-  border-color: color-mix(in srgb, var(--fyc-focus-color) 42%, transparent);
-  font-weight: 600;
-}
-
-.fyc-focus-mode-btn.is-active:hover {
-  background: color-mix(in srgb, var(--fyc-focus-color) 21%, var(--background-primary));
-  color: color-mix(in srgb, var(--fyc-focus-color) 70%, #000000);
-}
-
-.theme-dark .fyc-focus-mode-btn.is-active {
-  background: color-mix(in srgb, var(--fyc-focus-color) 22%, var(--background-primary));
-  color: color-mix(in srgb, var(--fyc-focus-color) 76%, #ffffff);
-  border-color: color-mix(in srgb, var(--fyc-focus-color) 48%, transparent);
-}
-
-.theme-dark .fyc-focus-mode-btn.is-active:hover {
-  background: color-mix(in srgb, var(--fyc-focus-color) 28%, var(--background-primary));
-  color: color-mix(in srgb, var(--fyc-focus-color) 76%, #ffffff);
 }
 
 .fyc-badge {
@@ -662,6 +643,7 @@
   max-width: 480px;
   border-left: var(--fyc-border);
   padding-left: 14px;
+  padding-right: 4px;
   overflow-x: hidden;
   overflow-y: auto;
   display: flex;
@@ -712,8 +694,7 @@
 
 .fyc-workspace.is-focus-writing {
   flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 /* =========================================================
@@ -722,33 +703,362 @@
 
 .fyc-focus-stage {
   flex: 1;
-  min-height: 100%;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px 16px 36px;
-}
-
-.fyc-focus-sheet {
-  width: 100%;
-  max-width: 720px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  border: var(--fyc-border);
-  border-top: 3px solid var(--fyc-slot-color);
-  border-radius: calc(var(--fyc-radius) + 4px);
-  background: var(--background-primary);
-  box-shadow:
-    0 8px 28px rgba(0, 0, 0, 0.06),
-    0 1px 4px rgba(0, 0, 0, 0.04);
+  justify-content: center;
+  padding: 26px 28px 26px;
   overflow: hidden;
 }
 
-.theme-dark .fyc-focus-sheet {
+.fyc-focus-book {
+  --fyc-spine-crease-left: rgba(0, 0, 0, 0.026);
+  --fyc-spine-crease-right: rgba(0, 0, 0, 0.03);
+  --fyc-stitch-hole: color-mix(in srgb, var(--text-muted) 56%, transparent);
+  --fyc-stitch-thread: color-mix(in srgb, var(--background-primary) 92%, #ffffff);
+  width: min(50%, 600px);
+  max-width: 600px;
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: 760px;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  border: var(--fyc-border);
+  border-radius: calc(var(--fyc-radius) + 4px);
+  background: var(--background-primary);
   box-shadow:
-    0 12px 34px rgba(0, 0, 0, 0.32),
+    0 -2px 0 0 color-mix(in srgb, var(--background-secondary) 75%, var(--background-primary)),
+    0 -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 82%, transparent),
+    0 -5px 0 -1px color-mix(in srgb, var(--background-secondary) 95%, var(--background-primary)),
+    0 -6px 0 -1px color-mix(in srgb, var(--background-modifier-border) 58%, transparent),
+    0 -9px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 76%, var(--background-secondary)),
+    0 -10px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 82%, #000000),
+    0 10px 28px rgba(0, 0, 0, 0.06),
+    0 2px 5px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.theme-dark .fyc-focus-book {
+  --fyc-spine-crease-left: rgba(0, 0, 0, 0.13);
+  --fyc-spine-crease-right: rgba(0, 0, 0, 0.15);
+  --fyc-stitch-hole: rgba(0, 0, 0, 0.65);
+  --fyc-stitch-thread: color-mix(in srgb, var(--text-faint) 72%, transparent);
+  box-shadow:
+    0 -2px 0 0 color-mix(in srgb, var(--background-secondary) 85%, var(--background-primary)),
+    0 -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 88%, transparent),
+    0 -5px 0 -1px color-mix(in srgb, var(--background-secondary) 68%, #000000),
+    0 -6px 0 -1px color-mix(in srgb, var(--background-modifier-border) 60%, transparent),
+    0 -9px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 72%, var(--background-secondary)),
+    0 -10px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 55%, #000000),
+    0 14px 34px rgba(0, 0, 0, 0.34),
     0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.fyc-focus-book.is-spread {
+  width: min(100%, 1200px);
+  max-width: 1200px;
+}
+
+.fyc-focus-book.is-spread:not(.is-narrow-spread):not(.is-turning-spread) {
+  box-shadow:
+    3px -2px 0 0 color-mix(in srgb, var(--background-secondary) 68%, var(--background-primary)),
+    4px -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 86%, transparent),
+    6px -4px 0 0 color-mix(in srgb, var(--background-secondary) 90%, var(--background-primary)),
+    7px -5px 0 0 color-mix(in srgb, var(--background-modifier-border) 70%, transparent),
+    9px -6px 0 0 color-mix(in srgb, var(--background-secondary) 100%, var(--background-primary)),
+    10px -7px 0 0 color-mix(in srgb, var(--background-modifier-border) 52%, transparent),
+    13px -9px 0 0 color-mix(in srgb, var(--fyc-slot-color) 76%, var(--background-secondary)),
+    14px -10px 0 0 color-mix(in srgb, var(--fyc-slot-color) 82%, #000000),
+    14px 14px 30px rgba(0, 0, 0, 0.08),
+    4px 4px 10px rgba(0, 0, 0, 0.045);
+}
+
+.theme-dark .fyc-focus-book.is-spread:not(.is-narrow-spread):not(.is-turning-spread) {
+  box-shadow:
+    3px -2px 0 0 color-mix(in srgb, var(--background-secondary) 82%, var(--background-primary)),
+    4px -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 90%, transparent),
+    6px -4px 0 0 color-mix(in srgb, var(--background-secondary) 72%, #000000),
+    7px -5px 0 0 color-mix(in srgb, var(--background-modifier-border) 72%, transparent),
+    9px -6px 0 0 color-mix(in srgb, var(--background-secondary) 56%, #000000),
+    10px -7px 0 0 color-mix(in srgb, var(--background-modifier-border) 54%, transparent),
+    13px -9px 0 0 color-mix(in srgb, var(--fyc-slot-color) 72%, var(--background-secondary)),
+    14px -10px 0 0 color-mix(in srgb, var(--fyc-slot-color) 55%, #000000),
+    14px 16px 38px rgba(0, 0, 0, 0.4),
+    4px 5px 12px rgba(0, 0, 0, 0.24);
+}
+
+.fyc-focus-page {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.fyc-focus-page-inner {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fyc-focus-left-inner {
+  transform-origin: right center;
+}
+
+.fyc-focus-right-inner {
+  transform-origin: left center;
+}
+
+.fyc-focus-stage.is-turning-spread {
+  overflow: visible;
+}
+
+.fyc-focus-book.is-turning-spread,
+.theme-dark .fyc-focus-book.is-turning-spread {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  overflow: visible;
+  transition: none;
+  will-change: transform, opacity;
+}
+
+.fyc-focus-book.is-turning-spread .fyc-focus-left-page {
+  position: relative;
+  z-index: 2;
+  background: var(--background-primary);
+  border: var(--fyc-border);
+  border-radius: calc(var(--fyc-radius) + 4px) 0 0 calc(var(--fyc-radius) + 4px);
+  box-shadow:
+    0 -2px 0 0 color-mix(in srgb, var(--background-secondary) 75%, var(--background-primary)),
+    0 -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 82%, transparent),
+    0 -5px 0 -1px color-mix(in srgb, var(--background-secondary) 95%, var(--background-primary)),
+    0 -6px 0 -1px color-mix(in srgb, var(--background-modifier-border) 58%, transparent),
+    0 -9px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 76%, var(--background-secondary)),
+    0 -10px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 82%, #000000),
+    0 10px 26px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  transform-origin: right center;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.fyc-focus-book.is-turning-spread .fyc-focus-right-page {
+  position: relative;
+  z-index: 1;
+  background: var(--background-primary);
+  border: var(--fyc-border);
+  border-left: none;
+  border-radius: 0 calc(var(--fyc-radius) + 4px) calc(var(--fyc-radius) + 4px) 0;
+  box-shadow:
+    3px -2px 0 0 color-mix(in srgb, var(--background-secondary) 68%, var(--background-primary)),
+    4px -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 86%, transparent),
+    6px -4px 0 0 color-mix(in srgb, var(--background-secondary) 90%, var(--background-primary)),
+    7px -5px 0 0 color-mix(in srgb, var(--background-modifier-border) 70%, transparent),
+    9px -6px 0 0 color-mix(in srgb, var(--background-secondary) 100%, var(--background-primary)),
+    10px -7px 0 0 color-mix(in srgb, var(--background-modifier-border) 52%, transparent),
+    13px -9px 0 0 color-mix(in srgb, var(--fyc-slot-color) 76%, var(--background-secondary)),
+    14px -10px 0 0 color-mix(in srgb, var(--fyc-slot-color) 82%, #000000),
+    14px 14px 30px rgba(0, 0, 0, 0.08),
+    4px 4px 10px rgba(0, 0, 0, 0.045);
+  overflow: hidden;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.fyc-focus-book.is-turning-spread.is-unfolding-left .fyc-focus-left-page {
+  z-index: 1;
+}
+
+.fyc-focus-book.is-turning-spread.is-unfolding-left .fyc-focus-right-page {
+  z-index: 2;
+}
+
+.theme-dark .fyc-focus-book.is-turning-spread .fyc-focus-left-page {
+  box-shadow:
+    0 -2px 0 0 color-mix(in srgb, var(--background-secondary) 85%, var(--background-primary)),
+    0 -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 88%, transparent),
+    0 -5px 0 -1px color-mix(in srgb, var(--background-secondary) 68%, #000000),
+    0 -6px 0 -1px color-mix(in srgb, var(--background-modifier-border) 60%, transparent),
+    0 -9px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 72%, var(--background-secondary)),
+    0 -10px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 55%, #000000),
+    0 14px 32px rgba(0, 0, 0, 0.34);
+}
+
+.theme-dark .fyc-focus-book.is-turning-spread .fyc-focus-right-page {
+  box-shadow:
+    3px -2px 0 0 color-mix(in srgb, var(--background-secondary) 82%, var(--background-primary)),
+    4px -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 90%, transparent),
+    6px -4px 0 0 color-mix(in srgb, var(--background-secondary) 72%, #000000),
+    7px -5px 0 0 color-mix(in srgb, var(--background-modifier-border) 72%, transparent),
+    9px -6px 0 0 color-mix(in srgb, var(--background-secondary) 56%, #000000),
+    10px -7px 0 0 color-mix(in srgb, var(--background-modifier-border) 54%, transparent),
+    13px -9px 0 0 color-mix(in srgb, var(--fyc-slot-color) 72%, var(--background-secondary)),
+    14px -10px 0 0 color-mix(in srgb, var(--fyc-slot-color) 55%, #000000),
+    14px 16px 38px rgba(0, 0, 0, 0.4),
+    4px 5px 12px rgba(0, 0, 0, 0.24);
+}
+
+.fyc-page-turn-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.fyc-focus-right-page > .fyc-page-turn-shade {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.16) 0%,
+    rgba(0, 0, 0, 0.06) 24%,
+    rgba(255, 255, 255, 0.08) 58%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+}
+
+.fyc-focus-left-page > .fyc-page-turn-shade {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.16) 0%,
+    rgba(0, 0, 0, 0.06) 24%,
+    rgba(255, 255, 255, 0.08) 58%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+}
+
+.theme-dark .fyc-focus-right-page > .fyc-page-turn-shade {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.38) 0%,
+    rgba(0, 0, 0, 0.16) 24%,
+    rgba(255, 255, 255, 0.03) 58%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+}
+
+.theme-dark .fyc-focus-left-page > .fyc-page-turn-shade {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.38) 0%,
+    rgba(0, 0, 0, 0.16) 24%,
+    rgba(255, 255, 255, 0.03) 58%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+}
+
+.fyc-focus-book.is-spread:not(.is-narrow-spread) .fyc-focus-left-page {
+  border-right: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
+}
+
+/* 180° Smyth-sewn lay-flat crease + 9 authentic Hobonichi thread-stitch stations (~6px each) */
+.fyc-focus-book.is-spread:not(.is-narrow-spread) .fyc-focus-left-page::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  width: 5px;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      transparent calc(8% - 3px),
+      var(--fyc-stitch-thread) calc(8% - 3px),
+      var(--fyc-stitch-thread) calc(8% - 0.5px),
+      var(--fyc-stitch-hole) calc(8% - 0.5px),
+      var(--fyc-stitch-hole) calc(8% + 3px),
+      transparent calc(8% + 3px),
+      transparent calc(18.5% - 3px),
+      var(--fyc-stitch-thread) calc(18.5% - 3px),
+      var(--fyc-stitch-thread) calc(18.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(18.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(18.5% + 3px),
+      transparent calc(18.5% + 3px),
+      transparent calc(29% - 3px),
+      var(--fyc-stitch-thread) calc(29% - 3px),
+      var(--fyc-stitch-thread) calc(29% - 0.5px),
+      var(--fyc-stitch-hole) calc(29% - 0.5px),
+      var(--fyc-stitch-hole) calc(29% + 3px),
+      transparent calc(29% + 3px),
+      transparent calc(39.5% - 3px),
+      var(--fyc-stitch-thread) calc(39.5% - 3px),
+      var(--fyc-stitch-thread) calc(39.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(39.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(39.5% + 3px),
+      transparent calc(39.5% + 3px),
+      transparent calc(50% - 3px),
+      var(--fyc-stitch-thread) calc(50% - 3px),
+      var(--fyc-stitch-thread) calc(50% - 0.5px),
+      var(--fyc-stitch-hole) calc(50% - 0.5px),
+      var(--fyc-stitch-hole) calc(50% + 3px),
+      transparent calc(50% + 3px),
+      transparent calc(60.5% - 3px),
+      var(--fyc-stitch-thread) calc(60.5% - 3px),
+      var(--fyc-stitch-thread) calc(60.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(60.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(60.5% + 3px),
+      transparent calc(60.5% + 3px),
+      transparent calc(71% - 3px),
+      var(--fyc-stitch-thread) calc(71% - 3px),
+      var(--fyc-stitch-thread) calc(71% - 0.5px),
+      var(--fyc-stitch-hole) calc(71% - 0.5px),
+      var(--fyc-stitch-hole) calc(71% + 3px),
+      transparent calc(71% + 3px),
+      transparent calc(81.5% - 3px),
+      var(--fyc-stitch-thread) calc(81.5% - 3px),
+      var(--fyc-stitch-thread) calc(81.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(81.5% - 0.5px),
+      var(--fyc-stitch-hole) calc(81.5% + 3px),
+      transparent calc(81.5% + 3px),
+      transparent calc(92% - 3px),
+      var(--fyc-stitch-thread) calc(92% - 3px),
+      var(--fyc-stitch-thread) calc(92% - 0.5px),
+      var(--fyc-stitch-hole) calc(92% - 0.5px),
+      var(--fyc-stitch-hole) calc(92% + 3px),
+      transparent calc(92% + 3px),
+      transparent 100%
+    )
+    right center / 1px 100% no-repeat,
+    linear-gradient(to left, var(--fyc-spine-crease-left), transparent) left center / 4px 100% no-repeat;
+}
+
+.fyc-focus-book.is-spread:not(.is-narrow-spread) .fyc-focus-right-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(to right, var(--fyc-spine-crease-right), transparent);
+}
+
+.fyc-focus-header.fyc-focus-right-header {
+  min-height: 53px;
+  justify-content: flex-end;
+}
+
+.fyc-focus-book.is-narrow-spread,
+.fyc-focus-book.is-spread.is-narrow-spread {
+  width: 100%;
+  max-width: 720px;
+}
+
+.fyc-focus-book.is-spread.is-narrow-spread .fyc-focus-left-page {
+  display: none;
 }
 
 .fyc-focus-header {
@@ -764,7 +1074,7 @@
 
 .fyc-focus-title-group {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
@@ -796,41 +1106,193 @@
   flex-shrink: 0;
 }
 
+.fyc-focus-book:not(.is-spread) .fyc-focus-right-actions {
+  display: none;
+}
+
+.fyc-focus-book.is-returning-right .fyc-focus-right-actions {
+  display: flex;
+}
+
+.fyc-focus-book.is-spread .fyc-focus-left-actions {
+  display: none;
+}
+
 .fyc-focus-body {
   flex: 1;
   display: flex;
   flex-direction: column;
   padding: 18px 22px 20px;
   cursor: text;
-  min-height: 380px;
+  min-height: 0;
   min-width: 0;
+}
+
+.fyc-focus-left-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 16px;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.fyc-focus-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+}
+
+.fyc-focus-book .fyc-year-card {
+  padding: 10px 13px;
+}
+
+.fyc-focus-book .fyc-year-card::before {
+  border: var(--fyc-border);
+}
+
+.fyc-root .fyc-focus-book .fyc-year-card-accent::after {
+  border: 1px solid color-mix(in srgb, var(--text-muted) 46%, var(--background-modifier-border));
+}
+
+.fyc-focus-book .fyc-year-card.is-editing {
+  background: var(--background-primary);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.theme-dark .fyc-focus-book .fyc-year-card.is-editing {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
+
+.fyc-focus-book .fyc-year-card.is-editing::before {
+  border: var(--fyc-border);
+}
+
+.fyc-focus-book .fyc-focus-cards-list.fyc-focus-cards-list .fyc-year-card.is-card-height-animating,
+.fyc-focus-book .fyc-focus-cards-list.has-editing-card .fyc-year-card.is-editing.is-card-height-animating {
+  flex: 0 0 auto;
+  height: var(--fyc-anim-from-h, auto);
+  min-height: 0;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.fyc-focus-book .fyc-focus-cards-list .fyc-year-card.is-editing.is-card-height-animating .fyc-year-card-body {
+  flex: 0 0 auto;
+  height: var(--fyc-anim-body-h, auto);
+  min-height: var(--fyc-anim-body-h, 0);
+  overflow: hidden;
+}
+
+.fyc-focus-cards-list .fyc-year-card:not(.is-editing) {
+  --fyc-card-fade-bg: var(--background-secondary);
+  cursor: pointer;
+}
+
+.fyc-focus-cards-list .fyc-year-card:not(.is-editing):hover {
+  --fyc-card-fade-bg: var(--background-modifier-hover);
+  background: var(--background-modifier-hover);
+}
+
+.fyc-focus-cards-list:not(.is-single-focus) .fyc-year-card:not(.is-editing) .fyc-year-card-body {
+  position: relative;
+}
+
+.fyc-focus-cards-list:not(.is-single-focus):not(.has-editing-card) .fyc-year-card {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fyc-focus-cards-list:not(.is-single-focus):not(.has-editing-card) .fyc-year-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fyc-focus-cards-list:not(.is-single-focus):not(.has-editing-card) .fyc-card-markdown {
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.fyc-focus-cards-list.has-editing-card:not(.is-single-focus) .fyc-year-card:not(.is-editing) {
+  flex: 0 0 auto;
+}
+
+.fyc-focus-cards-list.has-editing-card:not(.is-single-focus)
+  .fyc-year-card:not(.is-editing)
+  .fyc-card-markdown {
+  max-height: 4.8em;
+  overflow: hidden;
+}
+
+.fyc-focus-cards-list.has-editing-card:not(.is-single-focus) .fyc-year-card.is-editing {
+  flex: 1 0 auto;
+}
+
+.fyc-focus-cards-list:not(.is-single-focus)
+  .fyc-year-card:not(.is-editing)
+  .fyc-year-card-body.is-preview-truncated::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.9em;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--fyc-card-fade-bg, var(--background-secondary)) 72%, transparent) 55%,
+    var(--fyc-card-fade-bg, var(--background-secondary)) 100%
+  );
+}
+
+.fyc-focus-cards-list.is-single-focus {
+  flex: 1;
+}
+
+.fyc-focus-cards-list.is-single-focus .fyc-year-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  padding: 15px 17px;
+}
+
+.fyc-focus-cards-list.is-single-focus .fyc-year-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 240px;
+}
+
+.fyc-focus-cards-list.is-single-focus .fyc-embedded-editor {
+  flex: 1;
+  --fyc-editor-min-height: 240px;
+}
+
+.fyc-focus-right-body {
+  padding: 16px 22px 20px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.fyc-focus-right-body .fyc-embedded-editor {
+  --fyc-editor-min-height: 260px;
 }
 
 .fyc-focus-body .fyc-embedded-editor {
   flex: 1;
-}
-
-.fyc-focus-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 10px 20px;
-  border-top: var(--fyc-border);
-  background: color-mix(in srgb, var(--background-secondary) 40%, var(--background-primary));
-  flex-shrink: 0;
-}
-
-.fyc-focus-status {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.fyc-focus-hint {
-  font-size: 0.7rem;
-  color: var(--text-faint);
 }
 
 /* =========================================================
@@ -1160,9 +1622,154 @@
   max-width: 100%;
 }
 
+.fyc-workspace.is-compact-split .fyc-cards-panel {
+  flex: 1 1 auto;
+  min-height: 100%;
+}
+
 .fyc-workspace.is-compact-split .fyc-cards-panel.is-single-focus {
   flex: 1;
   min-height: 100%;
+}
+
+.fyc-workspace.is-compact-split .fyc-cards-panel:not(.is-single-focus) .fyc-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+
+.fyc-workspace.is-compact-split .fyc-cards-list .fyc-year-card:not(.is-editing) {
+  --fyc-card-fade-bg: var(--background-secondary);
+}
+
+.fyc-workspace.is-compact-split .fyc-cards-list .fyc-year-card:not(.is-editing):hover {
+  --fyc-card-fade-bg: var(--background-modifier-hover);
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list:not(.has-editing-card)
+  .fyc-year-card {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list:not(.has-editing-card)
+  .fyc-year-card-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list:not(.has-editing-card)
+  .fyc-card-markdown {
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card:not(.is-editing) {
+  flex: 0 0 auto;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card:not(.is-editing)
+  .fyc-year-card-body {
+  position: relative;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card:not(.is-editing)
+  .fyc-card-markdown {
+  max-height: 4.8em;
+  overflow: hidden;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card.is-editing {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card.is-editing
+  .fyc-year-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card.is-editing
+  .fyc-embedded-editor {
+  flex: 1 1 auto;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-year-card:not(.is-editing)
+  .fyc-year-card-body.is-preview-truncated::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.9em;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--fyc-card-fade-bg, var(--background-secondary)) 72%, transparent) 55%,
+    var(--fyc-card-fade-bg, var(--background-secondary)) 100%
+  );
+}
+
+.fyc-workspace.is-compact-split .fyc-cards-panel .fyc-cards-list.fyc-cards-list .fyc-year-card.is-card-height-animating,
+.fyc-workspace.is-compact-split .fyc-cards-panel .fyc-cards-list.has-editing-card .fyc-year-card.is-editing.is-card-height-animating {
+  flex: 0 0 auto;
+  height: var(--fyc-anim-from-h, auto);
+  min-height: 0;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.fyc-cards-list .fyc-year-card.is-card-height-animating {
+  height: var(--fyc-anim-from-h, auto);
+  overflow: hidden;
+  contain: layout style;
+}
+
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel
+  .fyc-cards-list.has-editing-card
+  .fyc-year-card.is-editing.is-card-height-animating
+  .fyc-year-card-body,
+.fyc-cards-list .fyc-year-card.is-editing.is-card-height-animating .fyc-year-card-body {
+  flex: 0 0 auto;
+  height: var(--fyc-anim-body-h, auto);
+  min-height: var(--fyc-anim-body-h, 0);
+  overflow: hidden;
 }
 
 .fyc-workspace.is-compact-split .fyc-cards-panel.is-single-focus .fyc-cards-list {
@@ -1176,7 +1783,7 @@
   display: flex;
   flex-direction: column;
   min-height: 320px;
-  padding: 14px 16px;
+  padding: 15px 17px 15px 19.5px;
 }
 
 .fyc-workspace.is-compact-split .fyc-cards-panel.is-single-focus .fyc-year-card-body {
@@ -1197,7 +1804,7 @@
 
 .fyc-workspace.is-compact-stacked.is-mobile-cards-first .fyc-cards-panel.is-single-focus .fyc-year-card {
   min-height: 188px;
-  padding: 12px 13px;
+  padding: 13px 14px 13px 16.5px;
 }
 
 .fyc-workspace.is-compact-stacked.is-mobile-cards-first .fyc-cards-panel.is-single-focus .fyc-year-card-body {
@@ -1222,7 +1829,7 @@
 
 .fyc-cards-title-wrap {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
   flex-wrap: wrap;
@@ -1253,49 +1860,52 @@
 }
 
 .fyc-year-card {
+  --fyc-card-spine-color: var(--fyc-slot-color);
   position: relative;
-  border: var(--fyc-border);
-  border-left: 3.5px solid var(--fyc-slot-color);
+  border: none;
   border-radius: var(--fyc-radius);
   background: var(--background-secondary);
-  padding: 9px 11px;
+  padding: 10px 13px 10px 15.5px;
   min-width: 0;
   width: 100%;
   max-width: 100%;
   transition:
-    border-color 180ms ease,
     background-color 180ms ease,
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fyc-year-card.has-content.fyc-level-1 {
-  border-left-color: color-mix(in srgb, var(--fyc-slot-color) 36%, var(--background-secondary));
+  --fyc-card-spine-color: color-mix(in srgb, var(--fyc-slot-color) 36%, var(--background-secondary));
 }
 .fyc-year-card.has-content.fyc-level-2 {
-  border-left-color: color-mix(in srgb, var(--fyc-slot-color) 60%, var(--background-secondary));
+  --fyc-card-spine-color: color-mix(in srgb, var(--fyc-slot-color) 60%, var(--background-secondary));
 }
 .fyc-year-card.has-content.fyc-level-3 {
-  border-left-color: color-mix(in srgb, var(--fyc-slot-color) 82%, var(--background-secondary));
+  --fyc-card-spine-color: color-mix(in srgb, var(--fyc-slot-color) 82%, var(--background-secondary));
 }
 .fyc-year-card.has-content.fyc-level-4 {
-  border-left-color: var(--fyc-slot-color);
+  --fyc-card-spine-color: var(--fyc-slot-color);
 }
 
 .fyc-year-card.is-empty {
-  border-left-color: var(--background-modifier-border);
+  --fyc-card-spine-color: var(--background-modifier-border);
   background: color-mix(in srgb, var(--background-secondary) 55%, transparent);
 }
 
 .fyc-year-card.is-editing {
-  border-left-color: var(--fyc-slot-color);
+  --fyc-card-spine-color: var(--fyc-slot-color);
   background: var(--background-primary);
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--fyc-slot-color) 13%, transparent),
     0 4px 14px rgba(0, 0, 0, 0.08);
   transition:
-    border-color 180ms ease,
-    background-color 180ms ease,
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1) 60ms;
+    background-color 160ms ease,
+    box-shadow 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.fyc-year-card.is-editing.is-height-anim-pending .fyc-embedded-editor {
+  opacity: 0.4;
+  transform: translate3d(0, 3px, 0);
 }
 
 .theme-dark .fyc-year-card.is-editing {
@@ -1304,38 +1914,66 @@
     0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
-.fyc-year-card::after {
+.fyc-year-card::before {
   content: "";
   position: absolute;
-  inset: -1px -1px -1px -3.5px;
-  border-radius: var(--fyc-radius);
-  border: 1px solid color-mix(in srgb, var(--fyc-slot-color) 64%, var(--background-modifier-border));
-  border-left: 3.5px solid transparent;
+  inset: 0;
+  border-radius: inherit;
+  border: var(--fyc-border);
+  border-left: 3.5px solid var(--fyc-card-spine-color, var(--fyc-slot-color));
+  pointer-events: none;
+  z-index: 1;
+  transition: border-color 180ms ease;
+}
+
+.fyc-year-card-accent {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: 1;
   opacity: 0;
-  clip-path: inset(0 100% 0 0);
+  transform: translateX(-100%);
   transition:
-    clip-path 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
     opacity 180ms ease-in 40ms;
 }
 
-.fyc-year-card.is-editing::after {
+.fyc-year-card-accent::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--fyc-radius);
+  border: 1px solid color-mix(in srgb, var(--fyc-slot-color) 64%, var(--background-modifier-border));
+  border-left: 3.5px solid transparent;
+  transform: translateX(100%);
+  transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fyc-year-card.is-editing > .fyc-year-card-accent {
   opacity: 1;
-  clip-path: inset(0 0 0 0);
+  transform: translateX(0);
   transition:
-    clip-path 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 90ms ease-out;
+    transform 280ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 80ms ease-out;
+}
+
+.fyc-year-card.is-editing > .fyc-year-card-accent::after {
+  transform: translateX(0);
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fyc-year-card::after,
-  .fyc-year-card.is-editing::after {
+  .fyc-year-card-accent,
+  .fyc-year-card-accent::after,
+  .fyc-year-card.is-editing > .fyc-year-card-accent,
+  .fyc-year-card.is-editing > .fyc-year-card-accent::after {
     transition: none;
   }
 
-  .fyc-year-card.is-editing::after {
-    clip-path: inset(0 0 0 0);
+  .fyc-year-card.is-editing > .fyc-year-card-accent,
+  .fyc-year-card.is-editing > .fyc-year-card-accent::after {
+    transform: translateX(0);
   }
 }
 
@@ -1580,8 +2218,8 @@
 
 .fyc-year-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
 .is-mobile .fyc-year-card .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
-.fyc-root .fyc-focus-sheet .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
-.is-mobile .fyc-root .fyc-focus-sheet .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
+.fyc-root .fyc-focus-book .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller,
+.is-mobile .fyc-root .fyc-focus-book .fyc-embedded-editor.fyc-embedded-editor .markdown-source-view.mod-cm6 .cm-scroller {
   overflow: visible;
 }
 
@@ -1882,9 +2520,16 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
+}
+
+.fyc-peek-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   background: rgba(0, 0, 0, 0.24);
   backdrop-filter: blur(6px) saturate(110%);
   -webkit-backdrop-filter: blur(6px) saturate(110%);
+  will-change: opacity;
 }
 
 .fyc-root.is-peek-animating {
@@ -1892,23 +2537,28 @@
   will-change: transform, opacity;
 }
 
-.theme-dark .fyc-peek-backdrop {
+.fyc-peek-backdrop.is-exiting {
+  pointer-events: none;
+}
+
+.theme-dark .fyc-peek-veil {
   background: rgba(0, 0, 0, 0.44);
 }
 
-.fyc-peek-backdrop.is-no-blur {
+.fyc-peek-backdrop.is-no-blur .fyc-peek-veil {
   background: rgba(0, 0, 0, 0.34);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-.theme-dark .fyc-peek-backdrop.is-no-blur {
+.theme-dark .fyc-peek-backdrop.is-no-blur .fyc-peek-veil {
   background: rgba(0, 0, 0, 0.56);
 }
 
 .fyc-popover,
 .fyc-peek-card {
   position: relative;
+  z-index: 1;
   width: min(600px, calc(100vw - 40px));
   max-height: min(680px, calc(100vh - 56px));
   display: flex;
@@ -1922,6 +2572,110 @@
   font-family: var(--font-interface);
   overflow: hidden;
   will-change: transform, opacity;
+}
+
+.fyc-peek-card.is-matched-folio-size {
+  position: fixed;
+  left: var(--fyc-peek-left);
+  top: var(--fyc-peek-top);
+  width: var(--fyc-peek-width);
+  height: var(--fyc-peek-height);
+  max-height: var(--fyc-peek-height);
+  margin: 0;
+  border-radius: calc(var(--fyc-radius) + 4px);
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-header {
+  padding: 14px 20px 12px;
+  min-height: 53px;
+  background: color-mix(in srgb, var(--background-secondary) 45%, var(--background-primary));
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-date {
+  font-size: 1.08rem;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-header-actions {
+  gap: 4px;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-body {
+  padding: 14px 18px 16px;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 9px;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-card {
+  padding: 10px 13px 10px 15.5px;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list:not(.has-editing-card) .fyc-popover-card {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list:not(.has-editing-card) .fyc-year-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list:not(.has-editing-card) .fyc-popover-card-summary {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--text-normal);
+  white-space: normal;
+  overflow: hidden;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list.has-editing-card .fyc-popover-card:not(.is-editing) {
+  flex: 0 0 auto;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list.has-editing-card .fyc-popover-card.is-editing {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-card.is-editing .fyc-year-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-card.is-editing .fyc-embedded-editor {
+  flex: 1 1 auto;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list.fyc-popover-accordion-list .fyc-popover-card.is-card-height-animating,
+.fyc-peek-card.is-matched-folio-size .fyc-popover-accordion-list.has-editing-card .fyc-popover-card.is-editing.is-card-height-animating {
+  flex: 0 0 auto;
+  height: var(--fyc-anim-from-h, auto);
+  min-height: 0;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.fyc-popover .fyc-year-card.is-card-height-animating {
+  height: var(--fyc-anim-from-h, auto);
+  overflow: hidden;
+  contain: layout style;
+}
+
+.fyc-peek-card.is-matched-folio-size .fyc-popover-card.is-editing.is-card-height-animating .fyc-year-card-body,
+.fyc-popover .fyc-year-card.is-editing.is-card-height-animating .fyc-year-card-body {
+  flex: 0 0 auto;
+  height: var(--fyc-anim-body-h, auto);
+  min-height: var(--fyc-anim-body-h, 0);
+  overflow: hidden;
 }
 
 .theme-dark .fyc-popover {
@@ -1942,7 +2696,7 @@
 
 .fyc-popover-title-group {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1974,7 +2728,7 @@
 }
 
 .fyc-popover .fyc-year-card {
-  padding: 8px 11px;
+  padding: 9px 12px 9px 14.5px;
   flex-shrink: 0;
 }
 
@@ -1996,7 +2750,8 @@
   text-overflow: ellipsis;
 }
 
-.fyc-popover .fyc-year-card:not(.is-editing) .fyc-card-placeholder {
+.fyc-popover .fyc-year-card:not(.is-editing) .fyc-card-placeholder,
+.fyc-focus-book .fyc-year-card:not(.is-editing) .fyc-card-placeholder {
   font-size: 0.78rem;
   white-space: nowrap;
   overflow: hidden;
@@ -2056,30 +2811,6 @@
   color: var(--text-faint);
 }
 
-.fyc-popover-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 10px 18px 12px;
-  border-top: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  flex-shrink: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.fyc-popover-status {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-}
-
-.fyc-popover-hint {
-  font-size: 0.68rem;
-  color: var(--text-faint);
-}
-
 /* Mobile touch-target & iOS WKWebView safety */
 .is-mobile .fyc-root {
   padding: 6px 12px 0;
@@ -2092,6 +2823,15 @@
   padding-bottom: 96px;
   overflow-x: hidden;
 }
+.is-mobile .fyc-workspace.is-compact-stacked.is-mobile-editing {
+  padding-bottom: 70vh;
+}
+.is-mobile .fyc-popover-body {
+  -webkit-overflow-scrolling: touch;
+}
+.is-mobile .fyc-popover-body.is-mobile-editing {
+  padding-bottom: 65vh;
+}
 .is-mobile .fyc-cards-header {
   position: static;
 }
@@ -2099,12 +2839,12 @@
   margin-left: 0;
   padding: 1px 4px;
 }
-.is-mobile .fyc-year-card::after {
+.is-mobile .fyc-year-card-accent::after {
   border-color: var(--fyc-slot-color);
   border-left-color: transparent;
 }
 .is-mobile .fyc-year-card.is-editing {
-  border-left-color: var(--fyc-slot-color);
+  --fyc-card-spine-color: var(--fyc-slot-color);
   box-shadow: none;
 }
 .is-mobile .fyc-embedded-editor .cm-editor,
@@ -2137,37 +2877,93 @@
   width: 5px;
   height: 5px;
 }
-.is-mobile .fyc-icon-btn {
+.is-mobile .fyc-root .fyc-icon-btn,
+.is-mobile .fyc-popover .fyc-icon-btn {
   width: 32px;
   height: 32px;
+  min-height: 0;
+  padding: 0;
 }
-.is-mobile .fyc-inline-year-btn {
-  height: 32px;
-}
-.is-mobile .fyc-seg-btn {
+.is-mobile .fyc-root .fyc-inline-open-note-btn,
+.is-mobile .fyc-popover .fyc-inline-open-note-btn {
+  width: 28px;
   height: 28px;
-  padding: 4px 10px;
+  opacity: 0.78;
 }
-.is-mobile .fyc-focus-mode-btn {
+.is-mobile .fyc-root .fyc-inline-year-btn {
   height: 32px;
+  min-height: 0;
+  padding: 0 8px 0 10px;
+}
+.is-mobile .fyc-root .fyc-btn,
+.is-mobile .fyc-popover .fyc-btn {
+  height: 32px;
+  min-height: 0;
+  padding: 0 10px;
+  border-radius: var(--radius-s, 6px);
+}
+.is-mobile .fyc-root .fyc-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-height: 0;
   padding: 0 10px;
 }
-.is-mobile .fyc-focus-stage {
-  padding: 8px 0 88px;
+.is-mobile .fyc-root .fyc-week-indicator {
+  height: 32px;
 }
-.is-mobile .fyc-focus-sheet {
+.is-mobile .fyc-workspace.is-focus-writing {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.is-mobile .fyc-focus-stage {
+  height: auto;
+  min-height: 100%;
+  justify-content: flex-start;
+  overflow: visible;
+  padding: 14px 0 88px;
+}
+.is-mobile .fyc-focus-stage.is-mobile-editing {
+  padding-bottom: 70vh;
+}
+.is-mobile .fyc-focus-book,
+.is-mobile .fyc-focus-book.is-narrow-spread,
+.is-mobile .fyc-focus-book.is-spread.is-narrow-spread {
+  height: auto;
+  max-height: none;
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 100%;
   border-radius: var(--fyc-radius);
+  box-shadow:
+    0 -2px 0 0 color-mix(in srgb, var(--background-secondary) 80%, var(--background-primary)),
+    0 -3px 0 0 color-mix(in srgb, var(--background-modifier-border) 78%, transparent),
+    0 -5px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 74%, var(--background-secondary)),
+    0 -6px 0 -1px color-mix(in srgb, var(--fyc-slot-color) 70%, #000000),
+    0 6px 18px rgba(0, 0, 0, 0.08);
+}
+.is-mobile .fyc-focus-cards-list:not(.is-single-focus):not(.has-editing-card) .fyc-year-card {
+  flex: 0 0 auto;
+  min-height: 76px;
+}
+.is-mobile .fyc-focus-cards-list:not(.is-single-focus) .fyc-year-card:not(.is-editing) .fyc-card-markdown {
+  max-height: 4.8em;
 }
 .is-mobile .fyc-focus-header {
   padding: 11px 14px 10px;
 }
+.is-mobile .fyc-focus-left-body {
+  padding: 12px 12px 14px;
+  overflow: visible;
+}
+.is-mobile .fyc-focus-right-body {
+  overflow: visible;
+}
 .is-mobile .fyc-focus-body {
   padding: 14px 14px 16px;
   min-height: 260px;
-}
-.is-mobile .fyc-focus-footer {
-  padding: 9px 14px;
 }
 
 /* =========================================================
@@ -2276,7 +3072,8 @@
 }
 
 .fyc-cards-panel .is-hidden,
-.fyc-popover .is-hidden {
+.fyc-popover .is-hidden,
+.fyc-focus-book .is-hidden {
   display: none;
 }
 
@@ -2287,13 +3084,55 @@
   flex-shrink: 0;
 }
 
+.fyc-root .fyc-cards-header button.fyc-icon-btn,
+.fyc-root .fyc-focus-header button.fyc-icon-btn,
+.fyc-popover .fyc-popover-header button.fyc-icon-btn {
+  background-color: transparent;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.fyc-root .fyc-cards-header button.fyc-icon-btn:hover,
+.fyc-root .fyc-focus-header button.fyc-icon-btn:hover,
+.fyc-popover .fyc-popover-header button.fyc-icon-btn:hover {
+  background-color: var(--background-modifier-hover);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  box-shadow: none;
+}
+
 .fyc-flip-page-btn {
   position: relative;
 }
 
-.fyc-flip-page-btn.is-active {
-  background: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 16%, var(--background-primary));
-  color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 72%, var(--text-normal));
+.fyc-root .fyc-focus-header button.fyc-flip-page-btn.is-active {
+  background-color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 18%, var(--background-primary));
+  background: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 18%, var(--background-primary));
+  color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 78%, #000000);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 38%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.fyc-root .fyc-focus-header button.fyc-flip-page-btn.is-active:hover {
+  background-color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 24%, var(--background-primary));
+  background: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 24%, var(--background-primary));
+  color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 82%, #000000);
+}
+
+.theme-dark .fyc-root .fyc-focus-header button.fyc-flip-page-btn.is-active {
+  background-color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 24%, var(--background-primary));
+  background: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 24%, var(--background-primary));
+  color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 80%, #ffffff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 46%, transparent);
+}
+
+.theme-dark .fyc-root .fyc-focus-header button.fyc-flip-page-btn.is-active:hover {
+  background-color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 30%, var(--background-primary));
+  background: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 30%, var(--background-primary));
+  color: color-mix(in srgb, var(--fyc-focus-color, var(--interactive-accent)) 84%, #ffffff);
 }
 
 .fyc-flip-page-btn.has-right-page:not(.is-active)::after {
@@ -2313,6 +3152,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding: 3px 3px 0;
   overflow-x: hidden;
 }
 

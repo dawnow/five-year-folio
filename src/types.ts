@@ -34,6 +34,7 @@ export interface FiveYearSettings {
   heatmapThresholds: [number, number, number];
   yearColors: YearColorId[];
   peekBackdropBlur: boolean;
+  showCardCharCount: boolean;
   language: LanguageSetting;
   syncWithActiveFile: boolean;
   startupAction: StartupAction;

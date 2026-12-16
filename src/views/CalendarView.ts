@@ -51,7 +51,17 @@ export class FiveYearCalendarView extends ItemView {
   private scrollWorkspaceTopAfterRender = false;
   private onboardingDismissed = false;
   private focusWritingMode = false;
-  private focusAutoFocusNextRender = true;
+  private focusSpreadOpen = false;
+  private focusInitialEditingYearNextRender: number | null = null;
+  private focusRightPageNextRender = false;
+  private focusExpandOriginRectNextRender: OriginRect | null = null;
+  private focusExpandFromRightPageNextRender = false;
+  private focusReturnSource: {
+    originRect: OriginRect;
+    peekCellRect?: OriginRect;
+    startedFromRightPage?: boolean;
+  } | null = null;
+  private isExitingFocusMode = false;
   private selectedDate: CalendarDate;
   private viewYear: number;
   private viewMonth: number;
@@ -111,6 +121,7 @@ export class FiveYearCalendarView extends ItemView {
       if (nextWidth <= 0) return;
       if (this.focusWritingMode) {
         this.containerWidth = nextWidth;
+        this.activeFocusPanel?.setContainerWidth(nextWidth);
         return;
       }
       const prevLayout = this.getEffectiveLayoutForWidth(this.containerWidth);
@@ -187,19 +198,136 @@ export class FiveYearCalendarView extends ItemView {
     }
   }
 
+  private isWideFocusViewport(): boolean {
+    return !Platform.isMobile && this.containerWidth >= 820;
+  }
+
+  private clearFocusHandoffState(): void {
+    this.focusInitialEditingYearNextRender = null;
+    this.focusRightPageNextRender = false;
+    this.focusExpandOriginRectNextRender = null;
+    this.focusExpandFromRightPageNextRender = false;
+  }
+
   async setFocusWritingMode(enabled: boolean): Promise<void> {
     if (this.focusWritingMode === enabled) return;
-    await this.flushFocusPanel();
-    this.closePopover();
-    this.focusWritingMode = enabled;
-    this.focusAutoFocusNextRender = enabled;
+    if (enabled) {
+      await this.flushFocusPanel();
+      this.closePopover();
+      this.clearFocusHandoffState();
+      this.focusReturnSource = null;
+      this.focusWritingMode = true;
+      this.focusSpreadOpen = this.isWideFocusViewport();
+      this.render();
+      return;
+    }
+
+    if (this.isExitingFocusMode) return;
+    this.isExitingFocusMode = true;
+    const panel = this.activeFocusPanel;
+    const focusState = panel?.getState();
+    const returnSource = this.focusReturnSource;
+    const exitTargetRect = returnSource
+      ? this.computeDesktopFolioPageRect() ?? returnSource.originRect
+      : null;
+    const returnToRightPage = Boolean(
+      returnSource &&
+        focusState?.isSpreadOpen &&
+        (returnSource.startedFromRightPage || focusState.isNarrow)
+    );
+
+    try {
+      const savePromise = panel ? panel.flushSaves() : Promise.resolve();
+      await Promise.all([
+        savePromise,
+        panel?.playExitAnimation(exitTargetRect, returnToRightPage),
+      ]);
+      if (this.activeFocusPanel === panel) {
+        this.activeFocusPanel = null;
+        panel?.destroyWithoutAwait();
+      }
+      this.closePopover();
+      this.clearFocusHandoffState();
+      this.focusReturnSource = null;
+      this.focusWritingMode = false;
+      this.focusSpreadOpen = false;
+    } finally {
+      this.isExitingFocusMode = false;
+    }
+
     this.render();
+
+    if (returnSource && this.getEffectiveLayoutForWidth(this.containerWidth) === "large") {
+      const selectedCell = this.contentEl.querySelector(".fyc-large-cell.is-selected");
+      const rawCellRect =
+        selectedCell && selectedCell.instanceOf(HTMLElement)
+          ? selectedCell.getBoundingClientRect()
+          : null;
+      const cellRect: OriginRect =
+        rawCellRect && rawCellRect.width > 0 && rawCellRect.height > 0
+          ? {
+              left: rawCellRect.left,
+              top: rawCellRect.top,
+              width: rawCellRect.width,
+              height: rawCellRect.height,
+            }
+          : returnSource.peekCellRect ?? returnSource.originRect;
+      const restoreYear = focusState?.activeYear ?? focusState?.lastActiveYear ?? this.focusYear;
+      this.openPopover(cellRect, this.selectedDate.month, this.selectedDate.day, restoreYear, {
+        skipOpenAnimation: true,
+        initialCollapsed: focusState ? focusState.activeYear === null : false,
+        initialRightPage: returnToRightPage,
+      });
+    }
   }
 
   async toggleFocusWritingMode(): Promise<boolean> {
     const next = !this.focusWritingMode;
     await this.setFocusWritingMode(next);
     return next;
+  }
+
+  private async openFocusFromPopover(
+    payload: {
+      month: number;
+      day: number;
+      year: number | null;
+      fallbackYear: number;
+      openSpread: boolean;
+      originRect: OriginRect;
+    },
+    peekCellRect?: OriginRect
+  ): Promise<void> {
+    await this.flushFocusPanel();
+    this.closePopover();
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    const targetFocusYear = payload.year ?? payload.fallbackYear;
+    if (configuredYears.includes(targetFocusYear)) {
+      this.focusYear = targetFocusYear;
+    }
+    this.selectedDate = {
+      year: this.focusYear,
+      month: payload.month,
+      day: clampDayToMonth(this.focusYear, payload.month, payload.day),
+    };
+    this.viewYear = this.focusYear;
+    this.viewMonth = payload.month;
+    this.focusWritingMode = true;
+    this.focusSpreadOpen = this.isWideFocusViewport() || payload.openSpread;
+    this.focusInitialEditingYearNextRender = payload.year;
+    this.focusRightPageNextRender = payload.openSpread;
+    const validOrigin =
+      payload.originRect.width > 0 && payload.originRect.height > 0 ? payload.originRect : null;
+    this.focusExpandOriginRectNextRender = validOrigin;
+    this.focusExpandFromRightPageNextRender = payload.openSpread;
+    this.focusReturnSource = validOrigin
+      ? {
+          originRect: validOrigin,
+          peekCellRect,
+          startedFromRightPage: payload.openSpread,
+        }
+      : null;
+    this.render();
   }
 
   cycleLayoutMode(): LayoutMode {
@@ -213,7 +341,9 @@ export class FiveYearCalendarView extends ItemView {
       void (async () => {
         await this.flushFocusPanel();
         this.closePopover();
+        this.clearFocusHandoffState();
         this.focusWritingMode = false;
+        this.focusSpreadOpen = false;
         this.render();
       })();
       return next;
@@ -269,19 +399,50 @@ export class FiveYearCalendarView extends ItemView {
     }
   }
 
+  private computeDesktopFolioPageRect(): OriginRect | null {
+    if (Platform.isMobile) return null;
+    const wsCandidate = this.contentEl.querySelector(".fyc-workspace");
+    const wsEl =
+      wsCandidate && wsCandidate.instanceOf(HTMLElement) ? wsCandidate : this.contentEl;
+    const wsRect = wsEl.getBoundingClientRect();
+    if (wsRect.width <= 0 || wsRect.height <= 0) return null;
+
+    const stageInnerW = Math.max(320, wsRect.width - 56);
+    const stageInnerH = Math.max(420, wsRect.height - 52);
+    const width = this.isWideFocusViewport()
+      ? Math.min(600, Math.floor(stageInnerW / 2))
+      : Math.min(720, Math.floor(stageInnerW));
+    const height = Math.min(760, Math.min(Math.floor(stageInnerH), window.innerHeight - 48));
+    const rawLeft = wsRect.left + (wsRect.width - width) / 2;
+    const rawTop = wsRect.top + (wsRect.height - height) / 2;
+    const left = Math.max(16, Math.min(Math.round(rawLeft), window.innerWidth - width - 16));
+    const top = Math.max(16, Math.min(Math.round(rawTop), window.innerHeight - height - 16));
+    return { left, top, width, height };
+  }
+
   private openPopover(
     originRect: OriginRect,
     month: number,
     day: number,
-    initialYear: number
+    initialYear: number,
+    opts?: { skipOpenAnimation?: boolean; initialCollapsed?: boolean; initialRightPage?: boolean }
   ): void {
     this.closePopover();
     const configuredYears = this.plugin.index.getConfiguredYears();
+    const folioRect = this.computeDesktopFolioPageRect();
     const pop = new CellEditorPopover(this.app, this.plugin.index, {
       originRect,
       backgroundEl: this.contentEl,
       enableBackdropBlur: this.plugin.settings.peekBackdropBlur,
+      skipOpenAnimation: opts?.skipOpenAnimation,
+      initialCollapsed: opts?.initialCollapsed,
+      initialRightPage: opts?.initialRightPage,
+      cardLeft: folioRect?.left,
+      cardTop: folioRect?.top,
+      cardWidth: folioRect?.width,
+      cardHeight: folioRect?.height,
       sourceMode: this.plugin.settings.editorMode === "source",
+      showCardCharCount: this.plugin.settings.showCardCharCount,
       month,
       day,
       initialYear,
@@ -293,6 +454,9 @@ export class FiveYearCalendarView extends ItemView {
         if (this.activePopover === pop) {
           this.activePopover = null;
         }
+      },
+      onExpandToFocus: (payload) => {
+        void this.openFocusFromPopover(payload, originRect);
       },
     });
     this.activePopover = pop;
@@ -590,6 +754,7 @@ export class FiveYearCalendarView extends ItemView {
   }
 
   render(): void {
+    if (this.isExitingFocusMode) return;
     this.closeYearMenuIfOpen();
     if (this.activeFocusPanel) {
       this.activeFocusPanel.destroyWithoutAwait();
@@ -617,8 +782,11 @@ export class FiveYearCalendarView extends ItemView {
     root.addClass(`fyc-focus-slot-${focusSlot}`);
 
     if (this.focusWritingMode) {
-      const autoFocus = this.focusAutoFocusNextRender;
-      this.focusAutoFocusNextRender = false;
+      const initialEditingYear = this.focusInitialEditingYearNextRender;
+      const focusRightPage = this.focusRightPageNextRender;
+      const expandOriginRect = this.focusExpandOriginRectNextRender;
+      const expandFromRightPage = this.focusExpandFromRightPageNextRender;
+      this.clearFocusHandoffState();
       root.dataset.layout = "focus-writing";
       this.renderToolbar(root, effective, configuredYears, false);
       this.renderOnboardingBanner(root);
@@ -630,9 +798,21 @@ export class FiveYearCalendarView extends ItemView {
         day: this.selectedDate.day,
         focusYear: this.focusYear,
         configuredYears,
+        yearFilter: this.yearFilter,
+        heatmapThresholds: thresholds,
         renderComponent: this.renderComponent,
         sourceMode: this.plugin.settings.editorMode === "source",
-        autoFocus,
+        showCardCharCount: this.plugin.settings.showCardCharCount,
+        enableVisualEffects: this.plugin.settings.peekBackdropBlur,
+        spreadOpen: this.focusSpreadOpen,
+        containerWidth: this.containerWidth,
+        initialEditingYear,
+        focusRightPage,
+        expandOriginRect,
+        expandFromRightPage,
+        onSpreadChange: (open) => {
+          this.focusSpreadOpen = open;
+        },
         onExitFocusMode: () => {
           void this.setFocusWritingMode(false);
         },
@@ -740,6 +920,7 @@ export class FiveYearCalendarView extends ItemView {
       heatmapThresholds: thresholds,
       renderComponent: this.renderComponent,
       sourceMode: this.plugin.settings.editorMode === "source",
+      showCardCharCount: this.plugin.settings.showCardCharCount,
       onContentSaved: () => {
         if (primaryPane.isConnected) {
           renderPrimary();
@@ -911,78 +1092,70 @@ export class FiveYearCalendarView extends ItemView {
     // Right: density or filter / layout switcher / independent focus writing mode / settings shortcut
     const controlsGroup = toolbar.createDiv({ cls: "fyc-toolbar-group fyc-controls-group" });
 
-    if (!this.focusWritingMode) {
-      if (effective === "large") {
-        const densitySeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-        const densityOptions: Array<{ id: LargeCellDensity; label: string }> = [
-          { id: "focused", label: strings.densityFocused },
-          { id: "all", label: strings.densityAll },
-        ];
-        for (const item of densityOptions) {
-          const btn = densitySeg.createEl("button", {
-            cls: `fyc-seg-btn ${this.largeDensity === item.id ? "is-active" : ""}`,
-            text: item.label,
-            attr: { type: "button" },
-          });
-          btn.addEventListener("click", () => {
-            this.largeDensity = item.id;
-            this.closePopover();
-            this.render();
-          });
-        }
-      } else {
-        const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-        const filterOptions: Array<{ id: YearFilter; label: string }> = [
-          { id: "focus", label: strings.filterFocus },
-          { id: "all", label: strings.filterAll },
-        ];
-        for (const item of filterOptions) {
-          const btn = filterSeg.createEl("button", {
-            cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
-            text: item.label,
-            attr: { type: "button" },
-          });
-          btn.addEventListener("click", () => {
-            this.yearFilter = item.id;
-            this.render();
-          });
-        }
+    if (!this.focusWritingMode && effective === "large") {
+      const densitySeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const densityOptions: Array<{ id: LargeCellDensity; label: string }> = [
+        { id: "focused", label: strings.densityFocused },
+        { id: "all", label: strings.densityAll },
+      ];
+      for (const item of densityOptions) {
+        const btn = densitySeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.largeDensity === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button" },
+        });
+        btn.addEventListener("click", () => {
+          this.largeDensity = item.id;
+          this.closePopover();
+          this.render();
+        });
       }
-
-      if (!Platform.isPhone) {
-        const layoutSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
-        const layoutOptions: Array<{ id: LayoutMode; label: string; title: string }> = [
-          { id: "auto", label: strings.layoutAuto, title: strings.layoutAutoTitle },
-          { id: "compact", label: strings.layoutCompact, title: strings.layoutCompactTitle },
-          { id: "large", label: strings.layoutLarge, title: strings.layoutLargeTitle },
-        ];
-        for (const item of layoutOptions) {
-          const btn = layoutSeg.createEl("button", {
-            cls: `fyc-seg-btn ${this.layoutMode === item.id ? "is-active" : ""}`,
-            text: item.label,
-            attr: { type: "button", title: item.title },
-          });
-          btn.addEventListener("click", () => {
-            this.layoutMode = item.id;
-            this.closePopover();
-            this.render();
-          });
-        }
+    } else {
+      const filterSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const filterOptions: Array<{ id: YearFilter; label: string }> = [
+        { id: "focus", label: strings.filterFocus },
+        { id: "all", label: strings.filterAll },
+      ];
+      for (const item of filterOptions) {
+        const btn = filterSeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.yearFilter === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button" },
+        });
+        btn.addEventListener("click", () => {
+          if (this.focusWritingMode) {
+            void this.flushFocusPanel().then(() => {
+              this.yearFilter = item.id;
+              this.render();
+            });
+            return;
+          }
+          this.yearFilter = item.id;
+          this.render();
+        });
       }
     }
 
-    const focusBtn = controlsGroup.createEl("button", {
-      cls: `fyc-btn fyc-focus-mode-btn ${this.focusWritingMode ? "is-active" : ""}`,
-      text: strings.focusModeBtn,
-      attr: {
-        type: "button",
-        "aria-pressed": String(this.focusWritingMode),
-        title: this.focusWritingMode ? strings.focusModeExitTitle : strings.focusModeEnterTitle,
-      },
-    });
-    focusBtn.addEventListener("click", () => {
-      void this.toggleFocusWritingMode();
-    });
+    if (!this.focusWritingMode && !Platform.isPhone) {
+      const layoutSeg = controlsGroup.createDiv({ cls: "fyc-segmented" });
+      const layoutOptions: Array<{ id: LayoutMode; label: string; title: string }> = [
+        { id: "auto", label: strings.layoutAuto, title: strings.layoutAutoTitle },
+        { id: "compact", label: strings.layoutCompact, title: strings.layoutCompactTitle },
+        { id: "large", label: strings.layoutLarge, title: strings.layoutLargeTitle },
+      ];
+      for (const item of layoutOptions) {
+        const btn = layoutSeg.createEl("button", {
+          cls: `fyc-seg-btn ${this.layoutMode === item.id ? "is-active" : ""}`,
+          text: item.label,
+          attr: { type: "button", title: item.title },
+        });
+        btn.addEventListener("click", () => {
+          this.layoutMode = item.id;
+          this.closePopover();
+          this.render();
+        });
+      }
+    }
 
     const settingsBtn = controlsGroup.createEl("button", {
       cls: "fyc-icon-btn fyc-settings-btn",
