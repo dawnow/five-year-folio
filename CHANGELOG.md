@@ -8,6 +8,23 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.5.3] - 2026-12-24
+
+#### Changed
+- **Smoother cold-start & Vault-switch animations**: Optimized startup indexing, background refresh handling, and first-open animation timing so opening editors and Peek dialogs feels immediately responsive right after launching Obsidian or switching vaults.
+
+### [0.5.2] - 2026-12-23
+
+#### Changed
+- **Removed calendar heatmap shading**: Replaced 4-level word-count heatmap cell backgrounds and the heatmap legend tooltip with clean neutral calendar cells and uniform glowing neon year dots.
+- **Cleaner selected calendar cell**: Removed theme-color background tinting from selected date cells, keeping only the clean border indicator.
+- **Streamlined settings**: Removed the word-count heatmap threshold setting.
+
+### [0.5.1] - 2026-12-16
+
+#### Added
+- **Open today's Focus Mode on startup**: Added an **Open today's focus page** option under **On Obsidian startup**—launches directly into today's open-book spread on desktop wide screens and automatically falls back to the normal board on mobile.
+
 ### [0.5.0] - 2026-12-16
 
 #### Added
@@ -118,6 +135,23 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.5.3] - 2026-12-24
+
+#### 优化（Changed）
+- **冷启动与切换 Vault 动效更流畅**：优化了启动加载、后台刷新及首次弹出动画的衔接，刚打开 Obsidian 或切换仓库后首次展开编辑框与大格弹窗更顺滑跟手。
+
+### [0.5.2] - 2026-12-23
+
+#### 优化（Changed）
+- **移除日历热力图设计**：取消紧凑月历日期格子的 4 档字数热力底色与热力色阶浮窗，保留清爽统一的中性格子与明亮发光的年份霓虹小灯作为记录指示。
+- **选中日期方块不再叠加主题色背景**：选中状态仅保留清晰边框，方块内部维持干净底色。
+- **精简设置项**：移除不再需要的「字数热力档位阈值」设置。
+
+### [0.5.1] - 2026-12-16
+
+#### 新增（Added）
+- **启动时自动打开今日专注页**：在「启动时自动动作」中新增「自动打开今日专注页」选项，桌面宽屏启动 Obsidian 时自动摊开今日左右双页，移动端同步该配置时自动降级为打开正常五年日记板。
 
 ### [0.5.0] - 2026-12-16
 

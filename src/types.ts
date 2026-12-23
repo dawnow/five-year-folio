@@ -18,7 +18,7 @@ export type LargeCellDensity = "focused" | "all";
 
 export type EditorMode = "live-preview" | "source";
 
-export type StartupAction = "none" | "open-calendar" | "open-today-note";
+export type StartupAction = "none" | "open-calendar" | "open-focus" | "open-today-note";
 
 export interface FiveYearSettings {
   folderPath: string;

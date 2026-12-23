@@ -199,7 +199,9 @@ export class FiveYearCalendarView extends ItemView {
   }
 
   private isWideFocusViewport(): boolean {
-    return !Platform.isMobile && this.containerWidth >= 820;
+    if (Platform.isMobile) return false;
+    const liveWidth = this.contentEl.clientWidth || this.containerWidth;
+    return liveWidth >= 820;
   }
 
   private clearFocusHandoffState(): void {
@@ -216,6 +218,10 @@ export class FiveYearCalendarView extends ItemView {
       this.closePopover();
       this.clearFocusHandoffState();
       this.focusReturnSource = null;
+      const liveWidth = this.contentEl.clientWidth;
+      if (liveWidth > 0) {
+        this.containerWidth = liveWidth;
+      }
       this.focusWritingMode = true;
       this.focusSpreadOpen = this.isWideFocusViewport();
       this.render();
@@ -285,6 +291,38 @@ export class FiveYearCalendarView extends ItemView {
     const next = !this.focusWritingMode;
     await this.setFocusWritingMode(next);
     return next;
+  }
+
+  async openTodayInFocusMode(): Promise<void> {
+    if (Platform.isMobile) return;
+    await this.flushFocusPanel();
+    this.closePopover();
+    this.clearFocusHandoffState();
+    this.focusReturnSource = null;
+
+    const today = getToday();
+    const configuredYears = this.plugin.index.getConfiguredYears();
+    this.focusYear = configuredYears.includes(today.year)
+      ? today.year
+      : configuredYears[0] ?? today.year;
+    this.selectedDate = {
+      year: this.focusYear,
+      month: today.month,
+      day: clampDayToMonth(this.focusYear, today.month, today.day),
+    };
+    this.viewYear = this.focusYear;
+    this.viewMonth = today.month;
+
+    const liveWidth = this.contentEl.clientWidth;
+    if (liveWidth > 0) {
+      this.containerWidth = liveWidth;
+    } else if (window.innerWidth >= 820) {
+      this.containerWidth = Math.max(this.containerWidth, 820);
+    }
+
+    this.focusWritingMode = true;
+    this.focusSpreadOpen = this.isWideFocusViewport();
+    this.render();
   }
 
   private async openFocusFromPopover(

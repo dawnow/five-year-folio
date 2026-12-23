@@ -7,6 +7,10 @@ import { MAX_YEAR_SLOTS, resolveYearColors } from "./palette";
 import { DEFAULT_SETTINGS, FiveYearSettingTab } from "./settings";
 import { FiveYearSettings } from "./types";
 import { FiveYearCalendarView, VIEW_TYPE_FIVE_YEAR_FOLIO } from "./views/CalendarView";
+import {
+  prewarmEmbeddedEditor,
+  resetEmbeddedEditorCache,
+} from "./views/components/EmbeddedMarkdownEditor";
 
 function getObsidianLanguageSafe(): string | null {
   const maybeGetLanguage = (obsidianModule as { getLanguage?: () => string }).getLanguage;
@@ -27,6 +31,8 @@ export default class FiveYearCalendarPlugin extends Plugin {
   private rebuildTimer: number | null = null;
   private pendingFiles = new Set<TFile>();
   private flushFilesTimer: number | null = null;
+  private prewarmTimer: number | null = null;
+  private prewarmIdleId: number | null = null;
 
   applyLocale(): void {
     const resolved =
@@ -138,10 +144,48 @@ export default class FiveYearCalendarPlugin extends Plugin {
       this.registerVaultWatchers();
       this.syncViewsWithActiveFile(this.app.workspace.getActiveFile());
       await this.runStartupAction();
+      this.scheduleEditorPrewarm();
     });
   }
 
+  private clearPrewarmHandles(): void {
+    if (this.prewarmTimer !== null) {
+      window.clearTimeout(this.prewarmTimer);
+      this.prewarmTimer = null;
+    }
+    if (this.prewarmIdleId !== null) {
+      const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+      if (typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(this.prewarmIdleId);
+      }
+      this.prewarmIdleId = null;
+    }
+  }
+
+  private scheduleEditorPrewarm(): void {
+    this.clearPrewarmHandles();
+    this.prewarmTimer = window.setTimeout(() => {
+      this.prewarmTimer = null;
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        this.prewarmIdleId = win.requestIdleCallback(
+          () => {
+            this.prewarmIdleId = null;
+            prewarmEmbeddedEditor(this.app);
+          },
+          { timeout: 1500 }
+        );
+      } else {
+        prewarmEmbeddedEditor(this.app);
+      }
+    }, 500);
+  }
+
   onunload(): void {
+    this.clearPrewarmHandles();
+    resetEmbeddedEditorCache();
     this.index?.dispose();
     if (this.rebuildTimer !== null) {
       window.clearTimeout(this.rebuildTimer);
@@ -170,6 +214,14 @@ export default class FiveYearCalendarPlugin extends Plugin {
       this.settings.language !== "ja"
     ) {
       this.settings.language = "auto";
+    }
+    if (
+      this.settings.startupAction !== "none" &&
+      this.settings.startupAction !== "open-calendar" &&
+      this.settings.startupAction !== "open-focus" &&
+      this.settings.startupAction !== "open-today-note"
+    ) {
+      this.settings.startupAction = "none";
     }
     const tThresholds = this.settings.heatmapThresholds;
     if (
@@ -340,13 +392,18 @@ export default class FiveYearCalendarPlugin extends Plugin {
   private async runStartupAction(): Promise<void> {
     if (this.settings.startupAction === "open-calendar") {
       await this.activateView("tab");
+    } else if (this.settings.startupAction === "open-focus") {
+      const view = await this.activateView("tab");
+      if (!Platform.isMobile && view) {
+        await view.openTodayInFocusMode();
+      }
     } else if (this.settings.startupAction === "open-today-note") {
       const today = getToday();
       await this.index.openDayNote(today.month, today.day, today.year);
     }
   }
 
-  async activateView(target: "tab" | "sidebar" = "tab"): Promise<void> {
+  async activateView(target: "tab" | "sidebar" = "tab"): Promise<FiveYearCalendarView | null> {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO);
     let leaf: WorkspaceLeaf | null = existing[0] ?? null;
 
@@ -367,6 +424,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     }
 
     await this.app.workspace.revealLeaf(leaf);
+    return leaf.view instanceof FiveYearCalendarView ? leaf.view : null;
   }
 
   openSettingsTab(): void {

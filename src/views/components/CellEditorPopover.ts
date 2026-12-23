@@ -84,6 +84,7 @@ export class CellEditorPopover {
   private rightPageEl: HTMLElement | null = null;
   private flipPageBtn: HTMLButtonElement | null = null;
   private outsideTimer: number | null = null;
+  private openAnimRaf: number | null = null;
   private switchToken = 0;
   private mobileScrollTimers: number[] = [];
   private mobileAlignWindowUntil = 0;
@@ -424,95 +425,117 @@ export class CellEditorPopover {
 
     const targetRect = this.rootEl.getBoundingClientRect();
     const { dx, dy, startScale, hasOrigin } = this.computeFlipTransform(targetRect);
-
-    // 1. Background depth push-back (GPU composited scale + subtle dimming)
+    const backdropEl = this.backdropEl;
+    const veilEl = this.veilEl;
+    const rootEl = this.rootEl;
+    const headerEl = this.headerEl;
+    const bodyEl = this.bodyEl;
     const bgEl = this.options.backgroundEl;
-    if (bgEl && typeof bgEl.animate === "function") {
-      this.resetBackgroundVisual();
-      bgEl.addClass("is-peek-animating");
-      this.backgroundAnim = bgEl.animate(
-        [
-          { transform: "scale(1)", opacity: 1 },
-          { transform: "scale(0.962)", opacity: 0.86 },
-        ],
-        {
-          duration: 360,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          fill: "forwards",
-        }
-      );
-    }
 
-    // 2. Soft frosted backdrop veil
-    this.veilEl.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 240,
-      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-      fill: "both",
+    this.cancelPendingOpenAnim();
+    backdropEl.addClass("is-open-anim-pending");
+    this.openAnimRaf = window.requestAnimationFrame(() => {
+      this.openAnimRaf = null;
+      if (this.isClosed || this.isClosing) return;
+      backdropEl.removeClass("is-open-anim-pending");
+
+      // 1. Background depth push-back (GPU composited scale + subtle dimming)
+      if (bgEl && typeof bgEl.animate === "function") {
+        this.resetBackgroundVisual();
+        bgEl.addClass("is-peek-animating");
+        this.backgroundAnim = bgEl.animate(
+          [
+            { transform: "scale(1)", opacity: 1 },
+            { transform: "scale(0.962)", opacity: 0.86 },
+          ],
+          {
+            duration: 360,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            fill: "forwards",
+          }
+        );
+      }
+
+      // 2. Soft frosted backdrop veil
+      veilEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 240,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "both",
+      });
+
+      // 3. Lively underdamped spring card launch
+      if (hasOrigin) {
+        const springSamples = sampleSpringProgress(24, 320, 24, 0.42);
+        const keyframes: Keyframe[] = springSamples.map((p, idx) => {
+          const progress = idx / (springSamples.length - 1);
+          const curX = dx * (1 - p);
+          const curY = dy * (1 - p);
+          const curScale = startScale + (1 - startScale) * p;
+          const opacity = Math.min(1, 0.3 + progress * 1.8);
+          return {
+            transform: `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) scale(${curScale.toFixed(4)})`,
+            opacity,
+            offset: progress,
+          };
+        });
+        rootEl.animate(keyframes, {
+          duration: 420,
+          easing: "linear",
+          fill: "both",
+        });
+      } else {
+        const springSamples = sampleSpringProgress(22, 320, 24, 0.4);
+        const keyframes: Keyframe[] = springSamples.map((p, idx) => {
+          const progress = idx / (springSamples.length - 1);
+          const curY = 16 * (1 - p);
+          const curScale = 0.91 + 0.09 * p;
+          const opacity = Math.min(1, progress * 2.2);
+          return {
+            transform: `translate3d(0, ${curY.toFixed(2)}px, 0) scale(${curScale.toFixed(4)})`,
+            opacity,
+            offset: progress,
+          };
+        });
+        rootEl.animate(keyframes, {
+          duration: 400,
+          easing: "linear",
+          fill: "both",
+        });
+      }
+
+      // 4. Staggered progressive inner reveal
+      const staggerEase = "cubic-bezier(0.22, 1, 0.36, 1)";
+      if (headerEl && typeof headerEl.animate === "function") {
+        headerEl.animate(
+          [
+            { opacity: 0, transform: "translate3d(0, 4px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration: 200, delay: 35, easing: staggerEase, fill: "both" }
+        );
+      }
+      if (bodyEl && typeof bodyEl.animate === "function") {
+        bodyEl.animate(
+          [
+            { opacity: 0, transform: "translate3d(0, 6px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration: 220, delay: 70, easing: staggerEase, fill: "both" }
+        );
+      }
     });
+  }
 
-    // 3. Lively underdamped spring card launch
-    if (hasOrigin) {
-      const springSamples = sampleSpringProgress(24, 320, 24, 0.42);
-      const keyframes: Keyframe[] = springSamples.map((p, idx) => {
-        const progress = idx / (springSamples.length - 1);
-        const curX = dx * (1 - p);
-        const curY = dy * (1 - p);
-        const curScale = startScale + (1 - startScale) * p;
-        const opacity = Math.min(1, 0.3 + progress * 1.8);
-        return {
-          transform: `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) scale(${curScale.toFixed(4)})`,
-          opacity,
-          offset: progress,
-        };
-      });
-      this.rootEl.animate(keyframes, {
-        duration: 420,
-        easing: "linear",
-        fill: "both",
-      });
-    } else {
-      const springSamples = sampleSpringProgress(22, 320, 24, 0.4);
-      const keyframes: Keyframe[] = springSamples.map((p, idx) => {
-        const progress = idx / (springSamples.length - 1);
-        const curY = 16 * (1 - p);
-        const curScale = 0.91 + 0.09 * p;
-        const opacity = Math.min(1, progress * 2.2);
-        return {
-          transform: `translate3d(0, ${curY.toFixed(2)}px, 0) scale(${curScale.toFixed(4)})`,
-          opacity,
-          offset: progress,
-        };
-      });
-      this.rootEl.animate(keyframes, {
-        duration: 400,
-        easing: "linear",
-        fill: "both",
-      });
+  private cancelPendingOpenAnim(): void {
+    if (this.openAnimRaf !== null) {
+      window.cancelAnimationFrame(this.openAnimRaf);
+      this.openAnimRaf = null;
     }
-
-    // 4. Staggered progressive inner reveal
-    const staggerEase = "cubic-bezier(0.22, 1, 0.36, 1)";
-    if (this.headerEl && typeof this.headerEl.animate === "function") {
-      this.headerEl.animate(
-        [
-          { opacity: 0, transform: "translate3d(0, 4px, 0)" },
-          { opacity: 1, transform: "translate3d(0, 0, 0)" },
-        ],
-        { duration: 200, delay: 35, easing: staggerEase, fill: "both" }
-      );
-    }
-    if (this.bodyEl && typeof this.bodyEl.animate === "function") {
-      this.bodyEl.animate(
-        [
-          { opacity: 0, transform: "translate3d(0, 6px, 0)" },
-          { opacity: 1, transform: "translate3d(0, 0, 0)" },
-        ],
-        { duration: 220, delay: 70, easing: staggerEase, fill: "both" }
-      );
-    }
+    this.backdropEl?.removeClass("is-open-anim-pending");
   }
 
   private async playCloseAnimation(): Promise<void> {
+    this.cancelPendingOpenAnim();
     if (
       !this.backdropEl ||
       !this.veilEl ||
@@ -1522,6 +1545,7 @@ export class CellEditorPopover {
   destroy(): void {
     if (this.isClosed) return;
     this.isClosed = true;
+    this.cancelPendingOpenAnim();
     this.clearDebounce();
     this.clearMobileScrollTimers();
     this.mobileAlignWindowUntil = 0;

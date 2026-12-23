@@ -123,7 +123,7 @@ function resolveScrollableEditorCtor(app: App, file: TFile | null): ScrollableEd
         basename: "note",
         name: "note.md",
       };
-    const tempEl = activeDocument.body.createDiv();
+    const tempEl = activeDocument.body.createDiv({ cls: "fyc-editor-probe" });
     try {
       const widget = mdFactory({ app, containerEl: tempEl }, dummyFile, "");
       if (!widget) {
@@ -146,6 +146,15 @@ function resolveScrollableEditorCtor(app: App, file: TFile | null): ScrollableEd
     cachedEditorCtor = null;
     return null;
   }
+}
+
+export function prewarmEmbeddedEditor(app: App): void {
+  if (cachedEditorCtor !== undefined) return;
+  resolveScrollableEditorCtor(app, null);
+}
+
+export function resetEmbeddedEditorCache(): void {
+  cachedEditorCtor = undefined;
 }
 
 function hasSuggestionPopupOpen(): boolean {

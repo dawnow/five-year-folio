@@ -18,7 +18,6 @@ import {
   isDefaultYearColors,
   resolveYearColors,
 } from "./palette";
-import { parseHeatmapThresholds } from "./parser/dateUtils";
 import {
   FiveYearSettings,
   LanguageSetting,
@@ -321,15 +320,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
             },
           },
           {
-            name: s.settingHeatmapName,
-            desc: s.settingHeatmapDesc,
-            control: {
-              type: "text",
-              key: "heatmapThresholds",
-              placeholder: "40, 120, 260",
-            },
-          },
-          {
             name: s.settingYearColorsName,
             desc: s.settingYearColorsDesc,
             render: (setting) => {
@@ -375,6 +365,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
               options: {
                 none: s.startupOptNone,
                 "open-calendar": s.startupOptCalendar,
+                "open-focus": s.startupOptFocus,
                 "open-today-note": s.startupOptTodayNote,
               },
             },
@@ -424,8 +415,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
         return settings.largeCellDensity;
       case "editorMode":
         return settings.editorMode;
-      case "heatmapThresholds":
-        return settings.heatmapThresholds.join(", ");
       case "peekBackdropBlur":
         return settings.peekBackdropBlur;
       case "showCardCharCount":
@@ -517,15 +506,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
         if (value === "live-preview" || value === "source") {
           settings.editorMode = value;
           await this.plugin.saveSettings({ refreshViews: true });
-        }
-        break;
-      case "heatmapThresholds":
-        if (typeof value === "string") {
-          const parsed = parseHeatmapThresholds(value);
-          if (parsed) {
-            settings.heatmapThresholds = parsed;
-            await this.plugin.saveSettings({ refreshViews: true });
-          }
         }
         break;
       case "peekBackdropBlur":
@@ -880,22 +860,6 @@ export class FiveYearSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(containerEl)
-      .setName(s.settingHeatmapName)
-      .setDesc(s.settingHeatmapDesc)
-      .addText((text) =>
-        text
-          .setPlaceholder("40, 120, 260")
-          .setValue(this.plugin.settings.heatmapThresholds.join(", "))
-          .onChange(async (value) => {
-            const parsed = parseHeatmapThresholds(value);
-            if (parsed) {
-              this.plugin.settings.heatmapThresholds = parsed;
-              await this.plugin.saveSettings({ refreshViews: true });
-            }
-          })
-      );
-
     const yearColorsSetting = new Setting(containerEl)
       .setName(s.settingYearColorsName)
       .setDesc(s.settingYearColorsDesc);
@@ -940,6 +904,7 @@ export class FiveYearSettingTab extends PluginSettingTab {
         dropdown
           .addOption("none", s.startupOptNone)
           .addOption("open-calendar", s.startupOptCalendar)
+          .addOption("open-focus", s.startupOptFocus)
           .addOption("open-today-note", s.startupOptTodayNote)
           .setValue(this.plugin.settings.startupAction)
           .onChange(async (value) => {

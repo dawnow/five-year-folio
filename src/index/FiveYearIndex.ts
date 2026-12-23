@@ -35,6 +35,38 @@ function collectMarkdownFiles(root: TFolder): TFile[] {
   return result;
 }
 
+function areDayEntriesEqual(prev: DayEntry | undefined, next: DayEntry): boolean {
+  if (!prev) return false;
+  if (prev.key !== next.key || prev.filePath !== next.filePath) return false;
+  if (prev.sections.size !== next.sections.size) return false;
+  for (const [year, nextSec] of next.sections) {
+    const prevSec = prev.sections.get(year);
+    if (
+      !prevSec ||
+      prevSec.content !== nextSec.content ||
+      prevSec.hasContent !== nextSec.hasContent ||
+      prevSec.charCount !== nextSec.charCount ||
+      prevSec.headingText !== nextSec.headingText ||
+      prevSec.weekdayLabel !== nextSec.weekdayLabel
+    ) {
+      return false;
+    }
+  }
+  const prevRight = prev.rightPage;
+  const nextRight = next.rightPage;
+  if (Boolean(prevRight) !== Boolean(nextRight)) return false;
+  if (prevRight && nextRight) {
+    if (
+      prevRight.content !== nextRight.content ||
+      prevRight.hasContent !== nextRight.hasContent ||
+      prevRight.charCount !== nextRight.charCount
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export class FiveYearIndex {
   private app: App;
   private getSettings: () => FiveYearSettings;
@@ -124,22 +156,34 @@ export class FiveYearIndex {
       ? this.app.vault.getAbstractFileByPath(normalizePath(trimmedFolder))
       : this.app.vault.getRoot();
     const markdownFiles = rootAf instanceof TFolder ? collectMarkdownFiles(rootAf) : [];
-    for (const file of markdownFiles) {
-      const parsed = parseMonthDayFromPath(file.path, settings.folderPath, settings.filePattern);
-      if (!parsed) continue;
+    const matched = markdownFiles
+      .map((file) => {
+        const parsed = parseMonthDayFromPath(file.path, settings.folderPath, settings.filePattern);
+        return parsed ? { file, parsed } : null;
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
 
-      const content = await this.app.vault.cachedRead(file);
-      const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
-      const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
-      nextEntries.set(parsed.key, {
-        key: parsed.key,
-        month: parsed.month,
-        day: parsed.day,
-        filePath: file.path,
-        sections,
-        rightPage,
-      });
-      nextFilePathToKey.set(file.path, parsed.key);
+    const BATCH_SIZE = 16;
+    for (let i = 0; i < matched.length; i += BATCH_SIZE) {
+      const batch = matched.slice(i, i + BATCH_SIZE);
+      const contents = await Promise.all(
+        batch.map(({ file }) => this.app.vault.cachedRead(file))
+      );
+      for (let j = 0; j < batch.length; j++) {
+        const { file, parsed } = batch[j];
+        const content = contents[j];
+        const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
+        const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
+        nextEntries.set(parsed.key, {
+          key: parsed.key,
+          month: parsed.month,
+          day: parsed.day,
+          filePath: file.path,
+          sections,
+          rightPage,
+        });
+        nextFilePathToKey.set(file.path, parsed.key);
+      }
     }
 
     this.entries = nextEntries;
@@ -163,20 +207,29 @@ export class FiveYearIndex {
     const content = await this.app.vault.cachedRead(file);
     const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
     const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
-
-    const oldKey = this.filePathToKey.get(file.path);
-    if (oldKey && oldKey !== parsed.key) {
-      this.entries.delete(oldKey);
-    }
-
-    this.entries.set(parsed.key, {
+    const nextEntry: DayEntry = {
       key: parsed.key,
       month: parsed.month,
       day: parsed.day,
       filePath: file.path,
       sections,
       rightPage,
-    });
+    };
+
+    const oldKey = this.filePathToKey.get(file.path);
+    if (!oldKey || oldKey === parsed.key) {
+      const prevEntry = this.entries.get(parsed.key);
+      if (areDayEntriesEqual(prevEntry, nextEntry)) {
+        this.filePathToKey.set(file.path, parsed.key);
+        return false;
+      }
+    }
+
+    if (oldKey && oldKey !== parsed.key) {
+      this.entries.delete(oldKey);
+    }
+
+    this.entries.set(parsed.key, nextEntry);
     this.filePathToKey.set(file.path, parsed.key);
     this.notify();
     return true;

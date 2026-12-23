@@ -518,66 +518,19 @@
 .fyc-dot.is-filled {
   background: var(--fyc-slot-color);
   border-color: var(--fyc-slot-color);
+  box-shadow:
+    inset 0 0 1.5px rgba(255, 255, 255, 0.45),
+    0 0 5px color-mix(in srgb, var(--fyc-slot-color) 78%, transparent),
+    0 0 10px color-mix(in srgb, var(--fyc-slot-color) 38%, transparent);
 }
 
-.fyc-dot.is-filled.fyc-level-1 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 38%, var(--background-primary));
-  border-color: color-mix(in srgb, var(--fyc-slot-color) 50%, var(--background-primary));
-  box-shadow: 0 0 3px color-mix(in srgb, var(--fyc-slot-color) 42%, transparent);
-}
-
-.fyc-dot.is-filled.fyc-level-2 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 64%, var(--background-primary));
-  border-color: color-mix(in srgb, var(--fyc-slot-color) 72%, var(--background-primary));
-  box-shadow: 0 0 4px color-mix(in srgb, var(--fyc-slot-color) 58%, transparent);
-}
-
-.fyc-dot.is-filled.fyc-level-3 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 86%, var(--background-primary));
+.theme-dark .fyc-dot.is-filled {
+  background: color-mix(in srgb, var(--fyc-slot-color) 86%, #ffffff);
   border-color: var(--fyc-slot-color);
   box-shadow:
-    0 0 5px color-mix(in srgb, var(--fyc-slot-color) 75%, transparent),
-    0 0 9px color-mix(in srgb, var(--fyc-slot-color) 35%, transparent);
-}
-
-.fyc-dot.is-filled.fyc-level-4 {
-  background: var(--fyc-slot-color);
-  border-color: var(--fyc-slot-color);
-  box-shadow:
-    inset 0 0 1.5px rgba(255, 255, 255, 0.55),
+    inset 0 0 1.5px rgba(255, 255, 255, 0.7),
     0 0 5px var(--fyc-slot-color),
-    0 0 11px color-mix(in srgb, var(--fyc-slot-color) 55%, transparent);
-}
-
-.theme-dark .fyc-dot.is-filled.fyc-level-1 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 42%, var(--background-primary));
-  border-color: color-mix(in srgb, var(--fyc-slot-color) 58%, var(--background-primary));
-  box-shadow: 0 0 3px color-mix(in srgb, var(--fyc-slot-color) 48%, transparent);
-}
-
-.theme-dark .fyc-dot.is-filled.fyc-level-2 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 68%, var(--background-primary));
-  border-color: var(--fyc-slot-color);
-  box-shadow:
-    0 0 4px color-mix(in srgb, var(--fyc-slot-color) 68%, transparent),
-    0 0 8px color-mix(in srgb, var(--fyc-slot-color) 30%, transparent);
-}
-
-.theme-dark .fyc-dot.is-filled.fyc-level-3 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 88%, #ffffff);
-  border-color: var(--fyc-slot-color);
-  box-shadow:
-    0 0 5px var(--fyc-slot-color),
-    0 0 10px color-mix(in srgb, var(--fyc-slot-color) 58%, transparent);
-}
-
-.theme-dark .fyc-dot.is-filled.fyc-level-4 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 80%, #ffffff);
-  border-color: var(--fyc-slot-color);
-  box-shadow:
-    inset 0 0 2px rgba(255, 255, 255, 0.78),
-    0 0 5px var(--fyc-slot-color),
-    0 0 12px color-mix(in srgb, var(--fyc-slot-color) 82%, transparent);
+    0 0 11px color-mix(in srgb, var(--fyc-slot-color) 72%, transparent);
 }
 
 .fyc-dot.is-filled.is-focus-year {
@@ -598,19 +551,6 @@
   background: color-mix(in srgb, var(--fyc-slot-color) 16%, transparent);
   color: var(--fyc-slot-color);
   font-variant-numeric: tabular-nums;
-}
-
-.fyc-level-1 .fyc-mini-year-tag {
-  background: color-mix(in srgb, var(--fyc-slot-color) 10%, transparent);
-}
-.fyc-level-2 .fyc-mini-year-tag {
-  background: color-mix(in srgb, var(--fyc-slot-color) 18%, transparent);
-}
-.fyc-level-3 .fyc-mini-year-tag {
-  background: color-mix(in srgb, var(--fyc-slot-color) 28%, transparent);
-}
-.fyc-level-4 .fyc-mini-year-tag {
-  background: color-mix(in srgb, var(--fyc-slot-color) 40%, transparent);
 }
 
 /* =========================================================
@@ -1351,40 +1291,6 @@
   transition: border-color 120ms ease, background-color 120ms ease, transform 80ms ease;
 }
 
-.fyc-compact-cell.fyc-heat-1,
-.fyc-heat-swatch.fyc-heat-1 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 11%, var(--background-secondary));
-}
-.fyc-compact-cell.fyc-heat-2,
-.fyc-heat-swatch.fyc-heat-2 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 21%, var(--background-secondary));
-}
-.fyc-compact-cell.fyc-heat-3,
-.fyc-heat-swatch.fyc-heat-3 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 33%, var(--background-secondary));
-}
-.fyc-compact-cell.fyc-heat-4,
-.fyc-heat-swatch.fyc-heat-4 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 46%, var(--background-secondary));
-}
-
-.theme-dark .fyc-compact-cell.fyc-heat-1,
-.theme-dark .fyc-heat-swatch.fyc-heat-1 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 14%, var(--background-secondary));
-}
-.theme-dark .fyc-compact-cell.fyc-heat-2,
-.theme-dark .fyc-heat-swatch.fyc-heat-2 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 24%, var(--background-secondary));
-}
-.theme-dark .fyc-compact-cell.fyc-heat-3,
-.theme-dark .fyc-heat-swatch.fyc-heat-3 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 36%, var(--background-secondary));
-}
-.theme-dark .fyc-compact-cell.fyc-heat-4,
-.theme-dark .fyc-heat-swatch.fyc-heat-4 {
-  background: color-mix(in srgb, var(--fyc-slot-color) 48%, var(--background-secondary));
-}
-
 .fyc-compact-cell:hover {
   border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
   filter: brightness(0.97);
@@ -1446,10 +1352,6 @@
   box-shadow: inset 0 0 0 1px var(--fyc-slot-color, var(--interactive-accent));
 }
 
-.fyc-compact-cell.is-selected.fyc-heat-0 {
-  background: color-mix(in srgb, var(--fyc-slot-color, var(--interactive-accent)) 9%, var(--background-primary));
-}
-
 .fyc-compact-footer {
   display: flex;
   flex-wrap: wrap;
@@ -1490,89 +1392,10 @@
   filter: brightness(1.1);
 }
 
-.fyc-heat-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.68rem;
-  color: var(--text-muted);
-}
-
-.fyc-heat-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  border: 1px solid var(--background-modifier-border);
-}
-
-.fyc-year-legend-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  margin: -2px 0;
-  border-radius: 6px;
-  cursor: help;
-  outline: none;
-  transition: background-color 120ms ease;
-}
-
-.fyc-year-legend-wrap:hover,
-.fyc-year-legend-wrap:focus-visible,
-.fyc-year-legend-wrap.is-tooltip-open {
-  background: var(--background-modifier-hover);
-}
-
 .fyc-year-legend {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.fyc-heat-tooltip {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: var(--fyc-border);
-  background: var(--background-primary);
-  box-shadow: var(--shadow-s, 0 4px 16px rgba(0, 0, 0, 0.14));
-  min-width: 150px;
-  width: max-content;
-  max-width: min(240px, calc(100vw - 32px));
-  white-space: normal;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 140ms ease, transform 140ms ease;
-}
-
-.fyc-heat-tooltip.is-positioned {
-  right: auto;
-}
-
-.fyc-year-legend-wrap:hover .fyc-heat-tooltip,
-.fyc-year-legend-wrap:focus-within .fyc-heat-tooltip,
-.fyc-year-legend-wrap.is-tooltip-open .fyc-heat-tooltip {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.fyc-heat-tooltip-title {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--text-normal);
-}
-
-.fyc-heat-tooltip-range {
-  font-size: 0.66rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .fyc-legend-item {
@@ -1872,19 +1695,6 @@
   transition:
     background-color 180ms ease,
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.fyc-year-card.has-content.fyc-level-1 {
-  --fyc-card-spine-color: color-mix(in srgb, var(--fyc-slot-color) 36%, var(--background-secondary));
-}
-.fyc-year-card.has-content.fyc-level-2 {
-  --fyc-card-spine-color: color-mix(in srgb, var(--fyc-slot-color) 60%, var(--background-secondary));
-}
-.fyc-year-card.has-content.fyc-level-3 {
-  --fyc-card-spine-color: color-mix(in srgb, var(--fyc-slot-color) 82%, var(--background-secondary));
-}
-.fyc-year-card.has-content.fyc-level-4 {
-  --fyc-card-spine-color: var(--fyc-slot-color);
 }
 
 .fyc-year-card.is-empty {
@@ -2538,6 +2348,21 @@
 }
 
 .fyc-peek-backdrop.is-exiting {
+  pointer-events: none;
+}
+
+.fyc-peek-backdrop.is-open-anim-pending {
+  opacity: 0;
+}
+
+.fyc-editor-probe {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
   pointer-events: none;
 }
 

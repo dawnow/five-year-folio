@@ -165,6 +165,7 @@ export interface Strings {
   settingStartupDesc: string;
   startupOptNone: string;
   startupOptCalendar: string;
+  startupOptFocus: string;
   startupOptTodayNote: string;
   settingStatusBarName: string;
   settingStatusBarDesc: string;
@@ -377,6 +378,7 @@ export const zhCN: Strings = {
   settingStartupDesc: "若已使用 Templater startup.md 自动打开今日日记，可保持为「不执行」，或由本插件接管。",
   startupOptNone: "不执行（兼容现有 startup.md）",
   startupOptCalendar: "自动打开五年日记板",
+  startupOptFocus: "自动打开今日专注页（移动端打开日记板）",
   startupOptTodayNote: "自动打开今日日记并定位当年标题",
   settingStatusBarName: "状态栏快捷入口",
   settingStatusBarDesc: "在右下角状态栏显示「五年日记板」快捷按钮，隐藏左侧 Ribbon 时也能一键打开。",
@@ -593,6 +595,7 @@ export const zhTW: Strings = {
   settingStartupDesc: "若已使用 Templater startup.md 自動開啟今日日記，可保持為「不執行」，或由本外掛接管。",
   startupOptNone: "不執行（相容現有 startup.md）",
   startupOptCalendar: "自動開啟五年日記板",
+  startupOptFocus: "自動開啟今日專注頁（行動端開啟日記板）",
   startupOptTodayNote: "自動開啟今日日記並定位當年標題",
   settingStatusBarName: "狀態列快捷入口",
   settingStatusBarDesc: "在右下角狀態列顯示「五年日記板」快捷按鈕，隱藏左側 Ribbon 時也能一鍵開啟。",
@@ -810,6 +813,7 @@ export const en: Strings = {
   settingStartupDesc: "Keep disabled if you already open today's note via Templater startup.md, or let Five-Year Folio handle it.",
   startupOptNone: "Do nothing (compatible with startup.md)",
   startupOptCalendar: "Open board",
+  startupOptFocus: "Open today's focus page (board on mobile)",
   startupOptTodayNote: "Open today's note at current year",
   settingStatusBarName: "Status bar shortcut",
   settingStatusBarDesc: "Show a board shortcut in the bottom-right status bar.",
@@ -1028,6 +1032,7 @@ export const ja: Strings = {
   settingStartupDesc: "Templater などで今日の日記を自動オープンしている場合は「何もしない」のままにしてください。",
   startupOptNone: "何もしない（既存スクリプト優先）",
   startupOptCalendar: "5年日記ボードを開く",
+  startupOptFocus: "今日の集中ページを開く（モバイルはボード）",
   startupOptTodayNote: "今日の日記を今年の項目位置で開く",
   settingStatusBarName: "ステータスバーのショートカット",
   settingStatusBarDesc: "右下のステータスバーに「5年日記ボード」ボタンを表示します。",
