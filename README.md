@@ -2,26 +2,39 @@
 
 # Five-Year Folio
 
-> *"…for life in time never becomes properly understandable, precisely because I can never at any instant find complete repose to adopt the posture: backwards."* — Søren Kierkegaard
+> *"netop ender med, at Livet i Timeligheden aldrig ret bliver forstaaeligt, netop fordi jeg intet Øieblik kan faae fuldelig Ro til at indtage Stillingen: baglænds."* — Søren Kierkegaard
 
-**Five-Year Folio** is an Obsidian plugin designed for **Hobonichi-style 5-year diaries** — where each calendar date (`MM-DD`) lives in a single Markdown file containing sections for five consecutive years.
+**Five-Year Folio** is an Obsidian plugin designed for **Hobonichi-style 5-year diaries** — where each calendar date (`MM-DD`) lives in a single Markdown file containing sections for five consecutive years, plus an optional free reflection page below a `---` divider.
 
-Compare the same day across five years at a glance, spot missing days in your current year, and jot down memories directly from a responsive board on desktop, iPad, and mobile.
+Compare the same day across five years at a glance, unfold into a calm open-book Focus spread, spot missing days in your current year, and write effortlessly on desktop, iPad, and mobile.
 
 ---
 
 ## Screenshots
 
 ### Large Month Grid (Desktop)
+Monthly overview with inline previews across years, glowing neon year dots, `Week N` indicator, `1Y | 5Y` toggle, and yearly/monthly progress stats.
+
 ![Large Month Grid](./assets/desktop-large.png)
 
-### Arc-Peek Editor with Live Preview & Source Mode Toggle
-![Arc-Peek Editor](./assets/desktop-peek.png)
+### Open-Book Focus Mode (Desktop)
+Hobonichi-style dual-page spread without the calendar — five clean neutral cards on the left page and a blank free reflection page on the right, finished with stacked page edges, a year-colored hardcover rim, and a flat sewn center spine.
 
-### Compact Split Board (Calendar + 5-Year Cards)
+![Open-Book Focus Mode](./assets/desktop-focus.png)
+
+### Arc-Peek Modal & Free Right Page (Desktop)
+Click any cell in the Large Month Grid to open a spring-animated Arc-Peek modal over a frosted backdrop, flip smoothly to the distraction-free right page, or expand straight into Focus Mode.
+
+![Arc-Peek Modal and Free Right Page](./assets/desktop-peek-right-page.jpg)
+
+### Compact Split Board (Desktop)
+Clean neutral month calendar with glowing neon year dots and a 5-year color legend paired side-by-side with equal-height 5-year cards and a directional right-page toggle.
+
 ![Compact Split Board](./assets/desktop-compact.png)
 
 ### Mobile View (iOS — Cards Stacked Above Calendar)
+On phones, the 5-year cards sit above the toolbar and compact month grid, with automatic scrolling that keeps the active editor cleanly above the soft keyboard and Obsidian's mobile toolbar.
+
 <p align="center">
   <img src="./assets/mobile-ios.jpg" alt="Mobile Stacked View on iOS" width="320" />
 </p>
@@ -31,29 +44,34 @@ Compare the same day across five years at a glance, spot missing days in your cu
 ## Features
 
 - **3-Tier Responsive Board**
-  - **Large Month Grid** *(Desktop & iPad)*: Every calendar cell shows inline previews across years, with a **Focus** toggle (filled years + current focus year) and **All 5Y** toggle. Click any cell to open a physics-sampled **Arc-Peek** modal editor.
-  - **Compact Split** *(Medium panes & sidebars)*: Compact month grid paired side-by-side with a scrollable 5-year card editor; hover or tap the bottom-right year legend to inspect heatmap word-count tiers.
-  - **Compact Stacked** *(Mobile & narrow panes)*: On phones, **5-year cards sit on top**, followed by an inline toolbar and the compact calendar below for effortless thumb editing and date browsing.
-- **Muted Morandi 5-Year Palette & Neon LED Dots**
-  - Distinct Morandi hue per year (`2026`–`2030` by default), paired with 4-tier word-count heatmap shading and glowing LED dots indicating entry depth for each year.
-- **Missing-Day Tracking**
-  - Past & today empty dates in the current focus year are marked with subtle terracotta cues, plus a clickable **`N missing`** pill that cycles through unwritten days newest-first.
+  - **Large Month Grid** *(Desktop & iPad)*: Each cell displays inline previews across years with `1Y | 5Y` filtering. Click any date to open a spring-animated **Arc-Peek** 5-year accordion modal — editing the selected year alongside collapsed rendered previews of the other four.
+  - **Compact Split** *(Medium panes & sidebars)*: Clean neutral month calendar paired side-by-side with equal-height 5-year cards that expand smoothly on click.
+  - **Compact Stacked** *(Mobile & narrow panes)*: On phones, **5-year cards sit on top**, followed by the toolbar and compact calendar below, automatically scrolling the active editor above the soft keyboard and Obsidian's mobile toolbar.
+- **Open-Book Focus Mode**
+  - Expand directly from desktop Large Peek into a calendar-free Hobonichi-style spread and minimize back to the exact state you left off (including returning to the Right Page if expanded from it).
+  - Left page displays all 5 years in clean neutral cards (click to edit, click blank space including the toolbar area to collapse, long previews fade smoothly). Right page unfolds in 3D as a title-free blank reflection sheet while keeping single- and dual-page left widths identical.
+  - Crafted with stacked page edges, a year-colored hardcover rim, and a flat sewn center spine, plus `1Y | 5Y` switching and an optional **Open today's focus page** startup mode (automatically falling back to the normal board on mobile).
+- **Hobonichi-Style Free Right Page**
+  - Flip from Compact view or Large Peek into a distraction-free blank reflection page stored natively below a `---` divider in the same daily Markdown note.
+  - Directional open/close toggle icon (`panel-right-open` / `panel-right-close`) without extra box highlighting, smooth 3D page-turn animations (collapsing active edits first), zero word-count or status clutter, and automatic return to the left page when switching dates.
+- **Custom 15-Color Morandi Palette & Glowing Neon LED Dots**
+  - Calendar cells stay clean and neutral with uniform glowing neon year dots (no distracting heatmap cell shading).
+  - Expanded 15-tone Morandi palette tuned for both light and dark themes: assign a unique color per year (`2`–`10` years) via a single-row year bar and 5×3 swatch grid in settings — colors in use are locked to prevent duplicates, with one-click **Reset defaults**.
+- **Missing-Day Tracking & Week Indicator**
+  - Unwritten past days before today in the focus year are subtly marked (today itself is excluded), with a clickable **`N missing`** pill cycling newest-first.
+  - Displays the ISO-8601 **`Week N`** indicator beside **Today**, following the currently selected date.
 - **Embedded Native Live Preview & Lossless Editing**
-  - Native Obsidian CodeMirror 6 **Live Preview** across both Compact 5-year cards and Large Arc-Peek modal, plus a **Source mode** toggle (`code-2`) in Peek.
-  - Supports native Obsidian Markdown hotkeys (`⌘B`, etc.) and third-party editor plugin shortcuts (such as PanGu).
-  - Unified click/tap outside to auto-save (`500ms` IME-safe debounce) and exit editing (mobile tap-gesture guard avoids accidental exits while scrolling and passes through `.mobile-toolbar`), or press `⌘↵` / `Esc`.
-  - Atomic `vault.process` updates preserve existing headings (e.g. `## 2026 Wed` or `## 2026 周三`), CRLF/LF line endings, and clean single-blank-line spacing.
+  - Native Obsidian CodeMirror 6 editing across Compact cards, Large Peek, Focus Mode, and the Free Right Page — **Live Preview / Source** mode is unified in plugin settings (defaulting to Live Preview).
+  - Supports native Markdown hotkeys (`⌘B`, etc.) and third-party editor shortcuts (such as PanGu).
+  - Click/tap outside to auto-save (`500ms` IME-safe debounce) and exit editing, use `↑` / `↓` to move across years at boundaries, or press `⌘↵` / `Esc`.
+  - Atomic `vault.process` updates preserve existing headings, CRLF/LF line endings, clean blank-line spacing, and the `---` right-page divider.
 - **Keyboard Navigation & Quick Actions**
-  - Use `←` / `→` to step across days, `↑` / `↓` to jump across weeks, `Enter` to edit the focus year (or open Peek in Large view), and `T` to jump to today.
-  - Standalone year dropdown left of `< Month >`, double-click/tap month or date heading to return to today, toolbar settings gear `[⚙]`, unified `external-link` open-note icon across views, and an Obsidian-native **Hotkey** entry in settings (recommended: `⌘ ⇧ Y` / `Ctrl + Shift + Y`).
-- **Zero Prerequisites (No Templater Required)**
-  - **Create on Demand**: Click any date and start writing — folders, daily `.md` files, and year headings are automatically generated for you.
-  - **One-Click 366-Day Initialization**: Prefer pre-generating all 366 daily blank templates upfront? Trigger the safe initializer from settings or the empty-vault onboarding banner (never overwrites existing notes).
-  - **Locale-Aware Year Headings**: Newly generated files automatically match your active UI language (`## 2026 Wed`, `## 2026 周三`, `## 2026 週三`, or `## 2026 (水)`), while existing headings remain untouched.
-- **4-Language UI**
-  - Supports **English**, **简体中文**, **繁體中文**, and **日本語** — automatically following Obsidian's language setting, or manually selectable in plugin settings.
-- **Optional Backdrop Blur Toggle**
-  - Toggle **Peek backdrop blur** in settings to switch between glassmorphism blur and a lightweight zero-blur dark scrim on older hardware or when hardware acceleration is disabled.
+  - Use `←` / `→` to step across days, `↑` / `↓` to jump across weeks (or switch years inside Peek/Focus), `Enter` to edit/open Peek, `T` to jump to today, and `Esc` to collapse/exit.
+  - Includes a standalone year dropdown, double-click/tap month or date heading to return to today, unified `file-symlink` open-note icon, optional status bar shortcut, settings gear, and an Obsidian-native **Hotkey** entry in settings (recommended: `⌘ ⇧ Y` / `Ctrl + Shift + Y`).
+- **Zero Prerequisites & 4-Language UI**
+  - **Create on Demand** or run the safe **Generate 366 days** initializer (never overwrites existing notes).
+  - Locale-aware year headings for new files (`## 2026 Wed`, `## 2026 周三`, `## 2026 週三`, or `## 2026 (水)`).
+  - Supports **English**, **简体中文**, **繁體中文**, and **日本語**, plus full Obsidian 1.13.0+ global settings search.
 
 ---
 
@@ -74,7 +92,7 @@ Journal 26-30/
     └── 12月31日.md
 ```
 
-Each daily Markdown file stores one section per year:
+Each daily Markdown file stores one section per year, with an optional free right page separated by `---`:
 
 ```markdown
 ## 2026 Wed
@@ -84,9 +102,13 @@ Quiet rain in the afternoon; finished two chapters of a book.
 ## 2027 Thu
 
 ## 2028 Sat
+
+---
+
+Reflections looking back on this day across the years…
 ```
 
-> Any custom `folderPath`, `filePattern` (using `MM`, `M`, `DD`, `D`, such as `MM-DD` or `YYYY`-independent `MM/DD`), `startYear`, `yearSpan` (`2`–`10`), and `headingLevel` (`H1`–`H3`) can be configured in settings.
+> Any custom `folderPath`, `filePattern` (using `MM`, `M`, `DD`, `D`, such as `MM-DD` or `MM/DD`), `startYear`, `yearSpan` (`2`–`10`), and `headingLevel` (`H1`–`H3`) can be configured in settings.
 
 ---
 
@@ -128,14 +150,18 @@ npm run deploy
 | --- | --- | --- |
 | Five-year diary folder | Root folder containing daily Markdown files | `Journal 26-30` |
 | File path pattern | Relative path template without `.md` (`MM`, `M`, `DD`, `D`) | `MM/MM月DD日` |
-| Start year & span | Starting year and consecutive years per file | `2026`, `5` years |
+| Start year & span | Starting year and consecutive years per file (`2`–`10`) | `2026`, `5` years |
 | Year heading level | Markdown heading level for each year section | `H2 (##)` |
 | Interface language | Auto-follow Obsidian, `简体中文`, `繁體中文`, `English`, or `日本語` | `auto` |
 | Default layout mode | Auto / Compact / Large | `auto` |
-| Word-count heatmap thresholds | Three ascending cutoffs for L1–L4 shading intensity | `40, 120, 260` |
-| Peek backdrop blur | Toggle glassmorphism blur behind the Large-grid Peek card | `true` |
+| Editor mode | Live Preview / Source mode across embedded editors | `Live Preview` |
+| Year colors | Assign unique hues per year from a 15-color Morandi palette | Default 5 colors |
+| Peek visual effects | Toggle backdrop blur, background zoom, and spring motion for Peek | `true` |
+| Show card word count | Show or hide character counts on year card headers | `true` |
 | Follow active diary note | Jump the board to the currently open daily note | `true` |
-| Hotkey to open Five-Year Folio | Jump to Obsidian's native Hotkeys panel (recommended: `⌘ ⇧ Y` / `Ctrl + Shift + Y`) | Unset |
+| On Obsidian startup | Do nothing / Open board / Open today's focus page (board on mobile) / Open today's note | Do nothing |
+| Status bar shortcut | Show a board shortcut in the bottom-right status bar | `true` |
+| Open board hotkey | Jump to Obsidian's native Hotkeys panel (recommended: `⌘ ⇧ Y` / `Ctrl + Shift + Y`) | Unset |
 
 ---
 
