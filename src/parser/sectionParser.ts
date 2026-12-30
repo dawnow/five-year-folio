@@ -1,5 +1,6 @@
 import { RightPageSection, YearSection } from "../types";
-import { getChineseWeekday } from "./dateUtils";
+import { getChineseWeekday, stripMarkdownForPreview } from "./dateUtils";
+import { extractImagesFromMarkdown, stripImagesFromMarkdown } from "./imageUtils";
 
 const HEADING_REGEX = /^(#{1,6})\s+(.+?)\s*$/;
 const YEAR_HEADING_REGEX = /^(\d{4})(?:\s+(.*))?$/;
@@ -132,26 +133,28 @@ function findRightPageDividerLine(
   return -1;
 }
 
-export function computeContentMetrics(content: string): { hasContent: boolean; charCount: number } {
-  const stripped = content.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, "");
+export function computeContentMetrics(content: string): {
+  hasContent: boolean;
+  charCount: number;
+  imageCount: number;
+} {
+  const withoutComments = content.replace(/<!--[\s\S]*?-->/g, "");
+  const images = extractImagesFromMarkdown(withoutComments);
+  const textOnly = stripImagesFromMarkdown(withoutComments).replace(/\s+/g, "");
   return {
-    hasContent: stripped.length > 0,
-    charCount: stripped.length,
+    hasContent: textOnly.length > 0 || images.length > 0,
+    charCount: textOnly.length,
+    imageCount: images.length,
   };
 }
 
-/**
- * Parses year sections (e.g. `## 2026 周二`) from markdown content.
- * Ignores headings inside fenced code blocks and supports CRLF/LF.
- */
-export function parseSectionsFromMarkdown(
-  markdown: string,
+function parseSectionsFromLines(
+  lines: string[],
+  headings: ParsedHeadingLine[],
+  dividerLine: number,
   headingLevel: number,
   configuredYears?: number[]
 ): Map<number, YearSection> {
-  const { lines } = splitLines(markdown);
-  const headings = scanHeadings(lines, headingLevel);
-  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
   const scanLimit = dividerLine !== -1 ? dividerLine : lines.length;
   const sections = new Map<number, YearSection>();
 
@@ -174,7 +177,8 @@ export function parseSectionsFromMarkdown(
 
     const bodyLines = trimBlankEdgeLines(lines.slice(h.lineIndex + 1, endLine));
     const content = bodyLines.join("\n");
-    const { hasContent, charCount } = computeContentMetrics(content);
+    const { hasContent, charCount, imageCount } = computeContentMetrics(content);
+    const previewText = hasContent ? stripMarkdownForPreview(content, "") : "";
 
     sections.set(h.year, {
       year: h.year,
@@ -184,12 +188,58 @@ export function parseSectionsFromMarkdown(
       content,
       hasContent,
       charCount,
+      imageCount,
+      previewText,
       startLine: h.lineIndex,
       endLine,
     });
   }
 
   return sections;
+}
+
+function parseRightPageFromLines(lines: string[], dividerLine: number): RightPageSection {
+  if (dividerLine === -1) {
+    return { content: "", hasContent: false, charCount: 0, dividerLine: -1 };
+  }
+
+  const bodyLines = trimBlankEdgeLines(lines.slice(dividerLine + 1));
+  const content = bodyLines.join("\n");
+  const { hasContent, charCount } = computeContentMetrics(content);
+  return { content, hasContent, charCount, dividerLine };
+}
+
+/**
+ * Single-pass parser returning both year sections and the optional free right page.
+ * Avoids splitting lines, scanning headings, and locating `---` twice per note.
+ */
+export function parseDayNoteFromMarkdown(
+  markdown: string,
+  headingLevel: number,
+  configuredYears?: number[]
+): { sections: Map<number, YearSection>; rightPage: RightPageSection } {
+  const { lines } = splitLines(markdown);
+  const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  return {
+    sections: parseSectionsFromLines(lines, headings, dividerLine, headingLevel, configuredYears),
+    rightPage: parseRightPageFromLines(lines, dividerLine),
+  };
+}
+
+/**
+ * Parses year sections (e.g. `## 2026 周二`) from markdown content.
+ * Ignores headings inside fenced code blocks and supports CRLF/LF.
+ */
+export function parseSectionsFromMarkdown(
+  markdown: string,
+  headingLevel: number,
+  configuredYears?: number[]
+): Map<number, YearSection> {
+  const { lines } = splitLines(markdown);
+  const headings = scanHeadings(lines, headingLevel);
+  const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
+  return parseSectionsFromLines(lines, headings, dividerLine, headingLevel, configuredYears);
 }
 
 /**
@@ -203,14 +253,7 @@ export function parseRightPageFromMarkdown(
   const { lines } = splitLines(markdown);
   const headings = scanHeadings(lines, headingLevel);
   const dividerLine = findRightPageDividerLine(lines, headings, headingLevel);
-  if (dividerLine === -1) {
-    return { content: "", hasContent: false, charCount: 0, dividerLine: -1 };
-  }
-
-  const bodyLines = trimBlankEdgeLines(lines.slice(dividerLine + 1));
-  const content = bodyLines.join("\n");
-  const { hasContent, charCount } = computeContentMetrics(content);
-  return { content, hasContent, charCount, dividerLine };
+  return parseRightPageFromLines(lines, dividerLine);
 }
 
 /**

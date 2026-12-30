@@ -487,7 +487,6 @@ export class FiveYearCalendarView extends ItemView {
       focusYear: this.focusYear,
       configuredYears,
       yearColors: this.plugin.settings.yearColors,
-      heatmapThresholds: this.plugin.settings.heatmapThresholds,
       onClosed: () => {
         if (this.activePopover === pop) {
           this.activePopover = null;
@@ -810,7 +809,6 @@ export class FiveYearCalendarView extends ItemView {
 
     const effective = this.getEffectiveLayoutForWidth(this.containerWidth);
     const configuredYears = this.plugin.index.getConfiguredYears();
-    const thresholds = this.plugin.settings.heatmapThresholds;
     applyYearColorCssVars(root, this.plugin.settings.yearColors, configuredYears.length);
 
     const focusSlot = getYearSlotIndex(this.focusYear, configuredYears);
@@ -837,7 +835,6 @@ export class FiveYearCalendarView extends ItemView {
         focusYear: this.focusYear,
         configuredYears,
         yearFilter: this.yearFilter,
-        heatmapThresholds: thresholds,
         renderComponent: this.renderComponent,
         sourceMode: this.plugin.settings.editorMode === "source",
         showCardCharCount: this.plugin.settings.showCardCharCount,
@@ -886,7 +883,6 @@ export class FiveYearCalendarView extends ItemView {
         configuredYears,
         weekStartsOn: this.plugin.settings.weekStartsOn,
         density: this.largeDensity,
-        heatmapThresholds: thresholds,
         onSelectDate: (date, options) => {
           this.selectedDate = date;
           this.viewYear = date.year;
@@ -928,7 +924,6 @@ export class FiveYearCalendarView extends ItemView {
         focusYear: this.focusYear,
         configuredYears,
         weekStartsOn: this.plugin.settings.weekStartsOn,
-        heatmapThresholds: thresholds,
         onSelectDate: (date) => {
           this.closePopover();
           this.selectedDate = date;
@@ -955,10 +950,10 @@ export class FiveYearCalendarView extends ItemView {
       focusYear: this.focusYear,
       configuredYears,
       yearFilter: this.yearFilter,
-      heatmapThresholds: thresholds,
       renderComponent: this.renderComponent,
       sourceMode: this.plugin.settings.editorMode === "source",
       showCardCharCount: this.plugin.settings.showCardCharCount,
+      enableBackdropBlur: this.plugin.settings.peekBackdropBlur,
       onContentSaved: () => {
         if (primaryPane.isConnected) {
           renderPrimary();

@@ -2,13 +2,24 @@ import { App, Component, MarkdownRenderer, Notice, Platform, TFile, setIcon } fr
 import { getEditorPlaceholder } from "../../constants";
 import { formatMonthDay, getActiveLocale, getLocalizedWeekday, t } from "../../i18n";
 import { FiveYearIndex } from "../../index/FiveYearIndex";
+import {
+  composeSectionWithImages,
+  extractImagesFromMarkdown,
+  stripImagesFromMarkdown,
+} from "../../parser/imageUtils";
 import { computeContentMetrics } from "../../parser/sectionParser";
 import { OriginRect, YearFilter } from "../../types";
 import { EmbeddedSectionEditor } from "./EmbeddedMarkdownEditor";
 import {
-  alignElementAboveMobileKeyboard,
+  EditMediaTrayController,
+  hasExternalOverlayOpen,
+  isExternalOverlayTarget,
+  mountCardMediaTray,
+  renderPolaroidStack,
+} from "./imageMedia";
+import {
   animateCardHeightTransitions,
-  getSectionHeatLevel,
+  createMobileKeyboardAligner,
   getYearRelationBadge,
   getYearSlotIndex,
   playPageTurnIn,
@@ -42,7 +53,6 @@ export interface FocusWritingPanelOptions {
   focusYear: number;
   configuredYears: number[];
   yearFilter: YearFilter;
-  heatmapThresholds: [number, number, number];
   renderComponent: Component;
   sourceMode?: boolean;
   showCardCharCount?: boolean;
@@ -78,7 +88,6 @@ export function renderFocusWritingPanel(
     focusYear,
     configuredYears,
     yearFilter,
-    heatmapThresholds,
     renderComponent,
   } = opts;
   const strings = t();
@@ -159,6 +168,7 @@ export function renderFocusWritingPanel(
   const rightHeader = rightInner.createDiv({ cls: "fyc-focus-header fyc-focus-right-header" });
 
   const rightActions = rightHeader.createDiv({ cls: "fyc-focus-actions fyc-focus-right-actions" });
+
   const rightSpreadBtn = rightActions.createEl("button", {
     cls: "fyc-icon-btn fyc-flip-page-btn is-active",
     attr: {
@@ -186,6 +196,9 @@ export function renderFocusWritingPanel(
   let activeYear: number | null = null;
   let lastActiveYear = visibleYears.includes(focusYear) ? focusYear : (visibleYears[0] ?? focusYear);
   let activeEditor: EmbeddedSectionEditor | null = null;
+  let activeMediaTray: EditMediaTrayController | null = null;
+  let activeTextDraft = "";
+  let activeImageLinks: string[] = [];
   let activeDraft = "";
   let activeLastSaved = "";
   let rightDraft = initialRightContent;
@@ -202,11 +215,15 @@ export function renderFocusWritingPanel(
   let saveChain: Promise<void> = Promise.resolve();
   let rightEditor: EmbeddedSectionEditor | null = null;
   let activeSpreadAnims: Animation[] = [];
-  let mobileScrollTimers: number[] = [];
-  let mobileCenterWindowUntil = 0;
-  let lastMobileViewportHeight = window.visualViewport?.height ?? window.innerHeight;
 
   const cardMap = new Map<number, FocusYearCardNodes>();
+
+  const mobileAligner = createMobileKeyboardAligner({
+    getScrollContainer: () => container,
+    getTargetEl: () => (activeYear !== null ? (cardMap.get(activeYear)?.cardEl ?? null) : null),
+    isActive: () => !isDestroyed && activeYear !== null,
+    reducedMotion: prefersReducedMotion,
+  });
 
   const clearUnfoldState = () => {
     stage.removeClass("is-turning-spread");
@@ -269,22 +286,7 @@ export function renderFocusWritingPanel(
       },
     });
 
-  const isVisibleOverlayOpen = (): boolean => {
-    const nodes = activeDocument.body.querySelectorAll(
-      ".suggestion-container, .prompt, .menu, .modal-container"
-    );
-    for (let i = 0; i < nodes.length; i++) {
-      const el = nodes[i];
-      if (
-        el.instanceOf(HTMLElement) &&
-        el.getClientRects().length > 0 &&
-        window.getComputedStyle(el).display !== "none"
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
+  const isVisibleOverlayOpen = (): boolean => hasExternalOverlayOpen();
 
   const clearLeftDebounce = () => {
     if (leftDebounceTimer !== null) {
@@ -297,39 +299,6 @@ export function renderFocusWritingPanel(
     if (rightDebounceTimer !== null) {
       window.clearTimeout(rightDebounceTimer);
       rightDebounceTimer = null;
-    }
-  };
-
-  const clearMobileScrollTimers = () => {
-    for (const timerId of mobileScrollTimers) {
-      window.clearTimeout(timerId);
-    }
-    mobileScrollTimers = [];
-  };
-
-  const alignCardAboveMobileKeyboard = (
-    year: number,
-    behavior: ScrollBehavior = "smooth"
-  ) => {
-    if (isDestroyed || !Platform.isMobile || activeYear !== year) return;
-    const nodes = cardMap.get(year);
-    if (!nodes) return;
-    alignElementAboveMobileKeyboard(container, nodes.cardEl, {
-      behavior,
-      reducedMotion: prefersReducedMotion(),
-    });
-  };
-
-  const scheduleMobileCardAlign = (year: number) => {
-    if (isDestroyed || !Platform.isMobile) return;
-    clearMobileScrollTimers();
-    mobileCenterWindowUntil = Date.now() + 1000;
-    window.requestAnimationFrame(() => alignCardAboveMobileKeyboard(year, "smooth"));
-    for (const delayMs of [180, 340, 540]) {
-      const timerId = window.setTimeout(() => {
-        alignCardAboveMobileKeyboard(year, "smooth");
-      }, delayMs);
-      mobileScrollTimers.push(timerId);
     }
   };
 
@@ -365,10 +334,16 @@ export function renderFocusWritingPanel(
       nodes.statusEl.setText("");
       return;
     }
-    const { charCount } = computeContentMetrics(activeDraft);
-    nodes.statusEl.setText(
-      stateText ? strings.charCountWithState(charCount, stateText) : strings.charCount(charCount)
-    );
+    const { charCount, imageCount } = computeContentMetrics(activeDraft);
+    if (stateText) {
+      nodes.statusEl.setText(strings.charCountWithState(charCount, stateText));
+    } else if (charCount > 0) {
+      nodes.statusEl.setText(strings.charCount(charCount));
+    } else if (imageCount > 0) {
+      nodes.statusEl.setText(strings.imageCountShort(imageCount));
+    } else {
+      nodes.statusEl.setText(strings.charCount(0));
+    }
   };
 
   const updateSpreadButtons = () => {
@@ -387,11 +362,7 @@ export function renderFocusWritingPanel(
     rightSpreadBtn.setAttr("title", strings.zenSpreadCloseTitle);
   };
 
-  const applyCardHeatClasses = (cardEl: HTMLElement, level: number, hasContent: boolean) => {
-    for (let i = 0; i <= 4; i++) {
-      cardEl.removeClass(`fyc-level-${i}`);
-    }
-    cardEl.addClass(`fyc-level-${level}`);
+  const applyCardContentState = (cardEl: HTMLElement, hasContent: boolean) => {
     cardEl.toggleClass("has-content", hasContent);
     cardEl.toggleClass("is-empty", !hasContent);
   };
@@ -406,9 +377,12 @@ export function renderFocusWritingPanel(
         explicitSnapshot !== undefined
           ? explicitSnapshot
           : year === activeYear && activeEditor && !isDestroyed
-            ? activeEditor.getValue()
+            ? composeSectionWithImages(activeEditor.getValue(), activeImageLinks)
             : activeDraft;
       if (year === activeYear) {
+        if (explicitSnapshot === undefined && activeEditor && !isDestroyed) {
+          activeTextDraft = activeEditor.getValue();
+        }
         activeDraft = snapshot;
         if (snapshot === activeLastSaved) return;
       } else if (compareExpected !== undefined && snapshot === compareExpected) {
@@ -426,6 +400,7 @@ export function renderFocusWritingPanel(
         }
         if (!isDestroyed) {
           syncEditorFiles();
+          activeMediaTray?.refresh();
           updateProgress();
           if (year === activeYear && activeDraft === snapshot) {
             updateActiveCardStatus(strings.stateSaved);
@@ -516,20 +491,71 @@ export function renderFocusWritingPanel(
     if (!nodes || isDestroyed) return;
     nodes.cardEl.removeClass("is-editing");
     nodes.bodyEl.removeClass("is-preview-truncated");
+    nodes.bodyEl.removeClass("has-media-preview");
     nodes.bodyEl.empty();
 
     const latestEntry = index.getEntry(month, day);
     const section = latestEntry?.sections.get(year);
     const hasContent = Boolean(section?.hasContent);
-    const level = getSectionHeatLevel(latestEntry, year, heatmapThresholds);
+    const images = hasContent && section ? extractImagesFromMarkdown(section.content) : [];
+    const textOnlyMarkdown =
+      hasContent && section ? stripImagesFromMarkdown(section.content) : "";
 
-    applyCardHeatClasses(nodes.cardEl, level, hasContent);
+    applyCardContentState(nodes.cardEl, hasContent);
     nodes.statusEl.setText(
-      showCardCharCount && hasContent && section ? strings.charCount(section.charCount) : ""
+      showCardCharCount && hasContent && section
+        ? section.charCount > 0
+          ? strings.charCount(section.charCount)
+          : images.length > 0
+            ? strings.imageCountShort(images.length)
+            : ""
+        : ""
     );
     updateProgress();
 
-    if (hasContent && section) {
+    if (images.length > 0) {
+      const hasText = textOnlyMarkdown.trim().length > 0;
+      nodes.bodyEl.addClass("has-media-preview");
+      const previewRow = nodes.bodyEl.createDiv({
+        cls: hasText ? "fyc-card-preview-row" : "fyc-card-preview-row is-media-only",
+      });
+      let mdEl: HTMLElement | null = null;
+      if (hasText) {
+        const mainCol = previewRow.createDiv({ cls: "fyc-card-preview-main" });
+        mdEl = mainCol.createDiv({ cls: "fyc-card-markdown markdown-rendered" });
+        await MarkdownRenderer.render(
+          app,
+          textOnlyMarkdown,
+          mdEl,
+          latestEntry?.filePath ?? "",
+          renderComponent
+        );
+      }
+      if (isDestroyed || activeYear === year) return;
+      renderPolaroidStack(previewRow, {
+        app,
+        refs: images,
+        sourcePath: latestEntry?.filePath ?? "",
+        mediaOnly: !hasText,
+        lightboxTitle: `${year} · ${formatMonthDay(month, day)}`,
+        enableBackdropBlur: opts.enableVisualEffects,
+      });
+      if (mdEl) {
+        const renderedEl = mdEl;
+        const updateTruncation = () => {
+          if (isDestroyed || activeYear === year || !renderedEl.isConnected) return;
+          const availableH = Math.min(
+            renderedEl.clientHeight,
+            nodes.bodyEl.clientHeight || renderedEl.clientHeight
+          );
+          const isOverflowing =
+            !isSingleFocus && availableH > 0 && renderedEl.scrollHeight > availableH + 2;
+          nodes.bodyEl.toggleClass("is-preview-truncated", isOverflowing);
+        };
+        updateTruncation();
+        window.requestAnimationFrame(updateTruncation);
+      }
+    } else if (hasContent && section) {
       const mdEl = nodes.bodyEl.createDiv({ cls: "fyc-card-markdown markdown-rendered" });
       await MarkdownRenderer.render(
         app,
@@ -566,12 +592,19 @@ export function renderFocusWritingPanel(
     if (activeYear === null) return null;
     const year = activeYear;
     if (activeEditor) {
-      activeDraft = activeEditor.getValue();
+      activeTextDraft = activeEditor.getValue();
+      activeDraft = composeSectionWithImages(activeTextDraft, activeImageLinks);
       activeEditor.destroy();
       activeEditor = null;
     }
+    if (activeMediaTray) {
+      activeMediaTray.destroy();
+      activeMediaTray = null;
+    }
     const snapshot = activeDraft;
     const lastSaved = activeLastSaved;
+    activeTextDraft = "";
+    activeImageLinks = [];
     activeYear = null;
     syncListEditingState(keepMobileEditingStage);
     return { year, snapshot, lastSaved };
@@ -591,8 +624,7 @@ export function renderFocusWritingPanel(
     if (!nodes) return;
 
     if (!options?.keepToken) {
-      clearMobileScrollTimers();
-      mobileCenterWindowUntil = 0;
+      mobileAligner.cancel();
     }
 
     const beforeHeights = options?.skipHeightAnimation ? null : snapshotAllCardHeights();
@@ -625,7 +657,7 @@ export function renderFocusWritingPanel(
     if (activeYear === year && activeEditor) {
       activeEditor.focus(cursorPos);
       if (Platform.isMobile) {
-        scheduleMobileCardAlign(year);
+        mobileAligner.schedule();
       }
       return;
     }
@@ -645,18 +677,20 @@ export function renderFocusWritingPanel(
 
     const latestEntry = index.getEntry(month, day);
     const currentContent = latestEntry?.sections.get(year)?.content ?? "";
-    const level = getSectionHeatLevel(latestEntry, year, heatmapThresholds);
     const hasContent = Boolean(latestEntry?.sections.get(year)?.hasContent);
 
     activeYear = year;
     lastActiveYear = year;
     syncListEditingState();
-    activeDraft = currentContent;
-    activeLastSaved = currentContent;
+    activeImageLinks = extractImagesFromMarkdown(currentContent).map((ref) => ref.raw);
+    activeTextDraft = stripImagesFromMarkdown(currentContent);
+    activeDraft = composeSectionWithImages(activeTextDraft, activeImageLinks);
+    activeLastSaved = activeDraft;
 
-    applyCardHeatClasses(nodes.cardEl, level, hasContent);
+    applyCardContentState(nodes.cardEl, hasContent);
     nodes.cardEl.addClass("is-editing");
     nodes.bodyEl.removeClass("is-preview-truncated");
+    nodes.bodyEl.removeClass("has-media-preview");
     nodes.bodyEl.empty();
     updateActiveCardStatus();
 
@@ -664,7 +698,7 @@ export function renderFocusWritingPanel(
       app,
       containerEl: nodes.bodyEl,
       file: getEntryFile(),
-      value: currentContent,
+      value: activeTextDraft,
       placeholder: getEditorPlaceholder(locale, Platform.isMobile ? "mobile-inline" : "desktop"),
       sourceMode,
       minHeightPx: isSingleFocus
@@ -674,8 +708,19 @@ export function renderFocusWritingPanel(
         : Platform.isMobile
           ? 110
           : 140,
+      ensureFile: () => index.ensureDayFile(month, day),
+      imageSaveOptions: {
+        imagesFolderPath: index.getImagesFolderPath(),
+        date: { year, month, day },
+      },
+      onImagesInserted: (links) => {
+        activeMediaTray?.appendLinks(links);
+      },
+      lightboxTitle: `${year} · ${formatMonthDay(month, day)}`,
+      enableBackdropBlur: opts.enableVisualEffects,
       onChange: (value, composing) => {
-        activeDraft = value;
+        activeTextDraft = value;
+        activeDraft = composeSectionWithImages(activeTextDraft, activeImageLinks);
         updateProgress();
         if (!composing) {
           updateActiveCardStatus(strings.stateEditing);
@@ -683,14 +728,15 @@ export function renderFocusWritingPanel(
         }
       },
       onCompositionEnd: (value) => {
-        activeDraft = value;
+        activeTextDraft = value;
+        activeDraft = composeSectionWithImages(activeTextDraft, activeImageLinks);
         updateProgress();
         updateActiveCardStatus(strings.stateEditing);
         scheduleLeftAutoSave(year);
       },
       onFocus: () => {
         if (Platform.isMobile && activeYear === year) {
-          scheduleMobileCardAlign(year);
+          mobileAligner.schedule();
         }
       },
       onBlur: () => {
@@ -707,6 +753,31 @@ export function renderFocusWritingPanel(
       },
     });
     activeEditor = editor;
+
+    activeMediaTray = mountCardMediaTray({
+      app,
+      index,
+      month,
+      day,
+      year,
+      containerEl: nodes.bodyEl,
+      initialRawLinks: activeImageLinks,
+      lightboxTitle: `${year} · ${formatMonthDay(month, day)}`,
+      enableBackdropBlur: opts.enableVisualEffects,
+      getEditor: () => activeEditor,
+      shouldRestoreFocus: () => !isDestroyed && activeYear === year,
+      onLinksChange: (nextLinks) => {
+        activeImageLinks = nextLinks;
+        activeDraft = composeSectionWithImages(activeTextDraft, activeImageLinks);
+        updateProgress();
+        updateActiveCardStatus(strings.stateEditing);
+        scheduleLeftAutoSave(year);
+      },
+      onBeforeTrashSave: async () => {
+        clearLeftDebounce();
+        await performYearSave(year);
+      },
+    });
 
     if (animate && beforeHeights) {
       void animateAllCardHeights(beforeHeights, 220, {
@@ -728,7 +799,7 @@ export function renderFocusWritingPanel(
 
     if (Platform.isMobile) {
       editor.focus(cursorPos);
-      scheduleMobileCardAlign(year);
+      mobileAligner.schedule();
     } else {
       window.requestAnimationFrame(() => {
         if (!isDestroyed && activeYear === year && activeEditor === editor) {
@@ -785,7 +856,10 @@ export function renderFocusWritingPanel(
     cardEl.addEventListener("click", (evt) => {
       evt.stopPropagation();
       const target = evt.target;
-      if (target instanceof HTMLElement && target.closest("a")) {
+      if (
+        target instanceof HTMLElement &&
+        target.closest("a, .fyc-polaroid-stack, .fyc-polaroid-fan")
+      ) {
         return;
       }
       if (activeYear === year) return;
@@ -821,6 +895,10 @@ export function renderFocusWritingPanel(
       placeholder: strings.rightPagePlaceholder,
       sourceMode,
       minHeightPx: Platform.isMobile ? 260 : 380,
+      ensureFile: () => index.ensureDayFile(month, day),
+      disallowImages: true,
+      lightboxTitle: `${formatMonthDay(month, day)} · ${strings.rightPageBadge}`,
+      enableBackdropBlur: opts.enableVisualEffects,
       onChange: (value, composing) => {
         rightDraft = value;
         updateSpreadButtons();
@@ -1132,23 +1210,6 @@ export function renderFocusWritingPanel(
     }
   };
 
-  const onMobileViewportResize = () => {
-    if (isDestroyed || !Platform.isMobile) return;
-    const currentHeight = window.visualViewport?.height ?? window.innerHeight;
-    if (
-      activeYear !== null &&
-      (Date.now() < mobileCenterWindowUntil || currentHeight < lastMobileViewportHeight - 60)
-    ) {
-      alignCardAboveMobileKeyboard(activeYear, "smooth");
-    }
-    lastMobileViewportHeight = currentHeight;
-  };
-
-  const onMobileUserTouchMove = () => {
-    clearMobileScrollTimers();
-    mobileCenterWindowUntil = 0;
-  };
-
   const rootCandidate = container.closest(".fyc-root");
   const rootEl =
     rootCandidate && rootCandidate.instanceOf(HTMLElement) ? rootCandidate : null;
@@ -1165,7 +1226,12 @@ export function renderFocusWritingPanel(
     if (isDestroyed || activeYear === null || isVisibleOverlayOpen()) return;
     const target = evt.target as Node | null;
     if (!target || !target.instanceOf(HTMLElement)) return;
-    if (target.closest(`.fyc-focus-stage, ${ROOT_BLANK_IGNORE_SELECTOR}`)) return;
+    if (
+      target.closest(`.fyc-focus-stage, ${ROOT_BLANK_IGNORE_SELECTOR}`) ||
+      isExternalOverlayTarget(target)
+    ) {
+      return;
+    }
     const sel = window.getSelection();
     if (sel && sel.type === "Range" && sel.toString().length > 0) return;
     void collapseActiveCard();
@@ -1177,7 +1243,12 @@ export function renderFocusWritingPanel(
       return;
     }
     const target = evt.target as Node | null;
-    if (!target || !target.instanceOf(HTMLElement) || target.closest(ROOT_BLANK_IGNORE_SELECTOR)) {
+    if (
+      !target ||
+      !target.instanceOf(HTMLElement) ||
+      target.closest(ROOT_BLANK_IGNORE_SELECTOR) ||
+      isExternalOverlayTarget(target)
+    ) {
       pendingRootBlankTap = null;
       return;
     }
@@ -1195,7 +1266,12 @@ export function renderFocusWritingPanel(
     pendingRootBlankTap = null;
     if (isVisibleOverlayOpen()) return;
     const target = evt.target as Node | null;
-    if (!target || !target.instanceOf(HTMLElement) || target.closest(ROOT_BLANK_IGNORE_SELECTOR)) {
+    if (
+      !target ||
+      !target.instanceOf(HTMLElement) ||
+      target.closest(ROOT_BLANK_IGNORE_SELECTOR) ||
+      isExternalOverlayTarget(target)
+    ) {
       return;
     }
     if (Math.hypot(evt.clientX - tap.x, evt.clientY - tap.y) < 10 && Date.now() - tap.time < 450) {
@@ -1206,10 +1282,13 @@ export function renderFocusWritingPanel(
   const teardownSync = () => {
     if (isDestroyed) return;
     isDestroyed = true;
+    if (activeMediaTray) {
+      activeMediaTray.destroy();
+      activeMediaTray = null;
+    }
     clearLeftDebounce();
     clearRightDebounce();
-    clearMobileScrollTimers();
-    mobileCenterWindowUntil = 0;
+    mobileAligner.destroy();
     pendingRootBlankTap = null;
     stage.removeClass("is-mobile-editing");
     cancelSpreadAnims();
@@ -1218,9 +1297,7 @@ export function renderFocusWritingPanel(
     }
     window.removeEventListener("keydown", onWindowKeyDown, true);
     if (Platform.isMobile) {
-      window.removeEventListener("resize", onMobileViewportResize);
-      window.visualViewport?.removeEventListener("resize", onMobileViewportResize);
-      container.removeEventListener("touchmove", onMobileUserTouchMove);
+      container.removeEventListener("touchmove", mobileAligner.handleTouchMove);
       rootEl?.removeEventListener("pointerdown", onRootMobilePointerDown);
       rootEl?.removeEventListener("pointerup", onRootMobilePointerUp);
     } else {
@@ -1332,9 +1409,7 @@ export function renderFocusWritingPanel(
 
   window.addEventListener("keydown", onWindowKeyDown, true);
   if (Platform.isMobile) {
-    window.addEventListener("resize", onMobileViewportResize);
-    window.visualViewport?.addEventListener("resize", onMobileViewportResize);
-    container.addEventListener("touchmove", onMobileUserTouchMove, { passive: true });
+    container.addEventListener("touchmove", mobileAligner.handleTouchMove, { passive: true });
     rootEl?.addEventListener("pointerdown", onRootMobilePointerDown);
     rootEl?.addEventListener("pointerup", onRootMobilePointerUp);
   } else {

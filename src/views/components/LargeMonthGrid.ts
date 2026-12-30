@@ -11,10 +11,9 @@ import {
   isDateBefore,
   isLeapYear,
   isSameCalendarDate,
-  stripMarkdownForPreview,
 } from "../../parser/dateUtils";
 import { CalendarDate, LargeCellDensity, OriginRect } from "../../types";
-import { getSectionHeatLevel, getYearSlotIndex, renderYearDotsRow } from "./yearVisuals";
+import { getYearSlotIndex, renderYearDotsRow } from "./yearVisuals";
 
 function snapshotRect(el: HTMLElement): OriginRect {
   const r = el.getBoundingClientRect();
@@ -30,7 +29,6 @@ export interface LargeMonthGridOptions {
   configuredYears: number[];
   weekStartsOn: 0 | 1;
   density: LargeCellDensity;
-  heatmapThresholds: [number, number, number];
   onSelectDate: (date: CalendarDate, options?: { skipRender?: boolean }) => void;
   onOpenPopover: (originRect: OriginRect, month: number, day: number, initialYear: number) => void;
   onOpenNote: (month: number, day: number, year?: number) => void;
@@ -46,7 +44,6 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
     configuredYears,
     weekStartsOn,
     density,
-    heatmapThresholds,
   } = opts;
   const strings = t();
 
@@ -68,9 +65,11 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
     const entry = index.getEntryByKey(cell.key);
     const isSelected = isSameCalendarDate(cell, selectedDate);
     const focusSection = entry?.sections.get(focusYear);
-    const focusChars = focusSection?.hasContent ? focusSection.charCount : 0;
     const isMissing =
-      cell.isCurrentMonth && viewYear === focusYear && isDateBefore(cell, today) && focusChars === 0;
+      cell.isCurrentMonth &&
+      viewYear === focusYear &&
+      isDateBefore(cell, today) &&
+      !focusSection?.hasContent;
     const isFuture = cell.isCurrentMonth && isDateAfter(cell, today);
 
     const cellEl = gridEl.createDiv({
@@ -111,7 +110,7 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
     });
 
     const topRight = cellTop.createDiv({ cls: "fyc-large-cell-top-right" });
-    renderYearDotsRow(topRight, entry, configuredYears, focusYear, heatmapThresholds, "xs");
+    renderYearDotsRow(topRight, entry, configuredYears, focusYear, "xs");
 
     // Year rows inside cell
     const entriesEl = cellEl.createDiv({ cls: "fyc-large-entries" });
@@ -126,13 +125,11 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
       const sec = entry?.sections.get(year);
       const hasContent = Boolean(sec?.hasContent);
       const slot = getYearSlotIndex(year, configuredYears);
-      const level = getSectionHeatLevel(entry, year, heatmapThresholds);
 
       const row = entriesEl.createDiv({
         cls: [
           "fyc-large-entry",
           `fyc-year-slot-${slot}`,
-          `fyc-level-${level}`,
           hasContent ? "has-content" : "is-empty",
           year === focusYear ? "is-focus-year" : "",
         ]
@@ -144,7 +141,23 @@ export function renderLargeMonthGrid(container: HTMLElement, opts: LargeMonthGri
       const textEl = row.createSpan({ cls: "fyc-large-entry-text" });
 
       if (hasContent && sec) {
-        textEl.setText(stripMarkdownForPreview(sec.content, strings.imagePlaceholder));
+        const cleanText = sec.previewText;
+        textEl.setText(cleanText);
+        if (!cleanText && sec.imageCount > 0) {
+          textEl.addClass("is-empty-text");
+          const mediaEl = row.createSpan({
+            cls: "fyc-large-entry-media is-solo",
+            attr: { title: strings.imageCountTitle(sec.imageCount) },
+          });
+          const mediaIcon = mediaEl.createSpan({ cls: "fyc-large-entry-media-icon" });
+          setIcon(mediaIcon, "image");
+          if (sec.imageCount > 1) {
+            mediaEl.createSpan({
+              cls: "fyc-large-entry-media-count",
+              text: String(sec.imageCount),
+            });
+          }
+        }
       } else {
         textEl.setText(year === focusYear ? strings.largeEmptyFocusPrompt : "—");
       }

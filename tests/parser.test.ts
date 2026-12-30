@@ -16,28 +16,39 @@ import {
 import {
   buildExpectedFilePath,
   compareCalendarDates,
-  getCharCountLevel,
   getDaysInMonth,
   getIsoWeekInfo,
   getMonthGridDays,
   getNextMissingDay,
-  getWeekDays,
   isDateAfter,
   isDateBefore,
   isDateOnOrBefore,
   isLeapYear,
-  parseHeatmapThresholds,
   parseMonthDayFromPath,
   stripMarkdownForPreview,
 } from "../src/parser/dateUtils";
 import {
+  computeContentMetrics,
   generateDayTemplate,
   normalizeFiveYearMarkdown,
+  parseDayNoteFromMarkdown,
   parseRightPageFromMarkdown,
   parseSectionsFromMarkdown,
   replaceRightPageSection,
   replaceYearSection,
 } from "../src/parser/sectionParser";
+import {
+  composeSectionWithImages,
+  computeNextImageSequence,
+  detectYearAtLine,
+  extractImagesFromMarkdown,
+  formatDateImagePrefix,
+  isImageFileName,
+  isLineInRightPage,
+  isPathInsideFolder,
+  isSvgImagePath,
+  stripImagesFromMarkdown,
+} from "../src/parser/imageUtils";
 
 function runTests(): void {
   // 1. Path matching against five-year diary folder structure
@@ -237,34 +248,7 @@ function runTests(): void {
   assert.equal(dec2026.length % 7, 0);
   assert.equal(dec2026.filter((d) => d.isCurrentMonth).length, 31);
 
-  const week = getWeekDays({ year: 2026, month: 12, day: 1 }, 1);
-  assert.equal(week.length, 7);
-  assert.deepEqual(week[0], { year: 2026, month: 11, day: 30 });
-  assert.deepEqual(week[6], { year: 2026, month: 12, day: 6 });
-
-  const crossMonthWeek = getWeekDays({ year: 2026, month: 9, day: 29 }, 1);
-  assert.equal(crossMonthWeek.length, 7);
-  assert.deepEqual(crossMonthWeek[0], { year: 2026, month: 9, day: 28 });
-  assert.deepEqual(crossMonthWeek[6], { year: 2026, month: 10, day: 4 });
-
-  // 5. Heatmap word-count levels & threshold parsing
-  const thresholds: [number, number, number] = [40, 120, 260];
-  assert.equal(getCharCountLevel(0, thresholds), 0);
-  assert.equal(getCharCountLevel(1, thresholds), 1);
-  assert.equal(getCharCountLevel(40, thresholds), 1);
-  assert.equal(getCharCountLevel(41, thresholds), 2);
-  assert.equal(getCharCountLevel(120, thresholds), 2);
-  assert.equal(getCharCountLevel(121, thresholds), 3);
-  assert.equal(getCharCountLevel(260, thresholds), 3);
-  assert.equal(getCharCountLevel(261, thresholds), 4);
-
-  assert.deepEqual(parseHeatmapThresholds("40, 120, 260"), [40, 120, 260]);
-  assert.deepEqual(parseHeatmapThresholds("30，100 / 250"), [30, 100, 250]);
-  assert.equal(parseHeatmapThresholds("100, 100, 200"), null);
-  assert.equal(parseHeatmapThresholds("40, 120"), null);
-  assert.equal(parseHeatmapThresholds("0, 50, 100"), null);
-
-  // 6. Date comparisons & missing-day cycling
+  // 5. Date comparisons & missing-day cycling
   const todayRef = { year: 2026, month: 12, day: 2 };
   assert.equal(compareCalendarDates({ year: 2026, month: 11, day: 30 }, todayRef), -1);
   assert.equal(compareCalendarDates({ year: 2026, month: 12, day: 2 }, todayRef), 0);
@@ -309,8 +293,6 @@ function runTests(): void {
   assert.equal(sJA.appName, "5年日記ボード");
   assert.ok(sCN.today && sTW.today && sEN.today && sJA.today);
   assert.ok(sCN.openSettingsTitle && sTW.openSettingsTitle && sEN.openSettingsTitle);
-  assert.ok(sCN.toggleSourceModeTitle && sTW.toggleSourceModeTitle && sEN.toggleSourceModeTitle);
-  assert.ok(sCN.toggleLivePreviewTitle && sTW.toggleLivePreviewTitle && sEN.toggleLivePreviewTitle);
   assert.ok(sCN.settingHotkeyName && sTW.settingHotkeyName && sEN.settingHotkeyName);
   assert.ok(
     sCN.settingHotkeyDesc("⌘ ⇧ Y").includes("⌘ ⇧ Y") &&
@@ -319,12 +301,6 @@ function runTests(): void {
   );
   assert.ok(sCN.settingHotkeyUnset && sTW.settingHotkeyUnset && sEN.settingHotkeyUnset);
   assert.ok(sCN.settingHotkeyBtn && sTW.settingHotkeyBtn && sEN.settingHotkeyBtn);
-  assert.ok(sCN.heatTooltipTitle(2026).includes("2026"));
-  assert.ok(sTW.heatTooltipTitle(2026).includes("2026"));
-  assert.ok(sEN.heatTooltipTitle(2026).includes("2026"));
-  assert.ok(sCN.heatTooltipRange(40, 120, 260).includes("40") && sCN.heatTooltipRange(40, 120, 260).includes("260"));
-  assert.ok(sTW.heatTooltipRange(40, 120, 260).includes("40") && sTW.heatTooltipRange(40, 120, 260).includes("260"));
-  assert.ok(sEN.heatTooltipRange(40, 120, 260).includes("40") && sEN.heatTooltipRange(40, 120, 260).includes("260"));
 
   assert.equal(formatMonthDay(12, 2, "zh-CN"), "12月02日");
   assert.equal(formatMonthDay(12, 2, "zh-TW"), "12月02日");
@@ -372,18 +348,10 @@ function runTests(): void {
   assert.equal(sJA.filterAll, "5年");
   assert.equal(sJA.densityFocused, "今年");
   assert.equal(sJA.densityAll, "5年");
-  assert.equal(sJA.focusModeBtn, "集中");
   assert.equal(sJA.langJa, "日本語");
   assert.ok(sCN.filterOptFocus && sTW.filterOptFocus && sEN.filterOptFocus);
-  assert.ok(sCN.focusModeBtn && sTW.focusModeBtn && sEN.focusModeBtn);
-  assert.ok(sCN.focusModeEnterTitle && sTW.focusModeEnterTitle && sEN.focusModeEnterTitle);
   assert.ok(sCN.focusModeExitTitle && sTW.focusModeExitTitle && sEN.focusModeExitTitle);
   assert.ok(sCN.cmdToggleFocusMode && sTW.cmdToggleFocusMode && sEN.cmdToggleFocusMode);
-  assert.ok(sCN.focusFooterHint && sTW.focusFooterHint && sEN.focusFooterHint);
-  assert.ok(sCN.focusFooterHintMobile && sTW.focusFooterHintMobile && sEN.focusFooterHintMobile);
-  assert.ok(sCN.popoverFooterHint.includes("点击卡片外") && sCN.popoverFooterHintMobile.includes("×"));
-  assert.ok(sTW.popoverFooterHint.includes("點擊卡片外") && sTW.popoverFooterHintMobile.includes("×"));
-  assert.ok(sEN.popoverFooterHint.includes("click outside") && sEN.popoverFooterHintMobile.includes("×"));
 
   assert.equal(
     stripMarkdownForPreview("- [x] 去看了 [[南京路|南京路61号]] **早茶** ![[img.png]]"),
@@ -425,7 +393,6 @@ function runTests(): void {
     assert.ok(Boolean(locStrings.flipToLeftPageTitle.trim()));
     assert.ok(Boolean(locStrings.rightPageBadge.trim()));
     assert.ok(Boolean(locStrings.rightPagePlaceholder.trim()));
-    assert.ok(Boolean(locStrings.rightPageFooterHint.trim()));
   }
 
   // Right-hand free page parsing, isolation, and lossless updates
@@ -474,6 +441,155 @@ function runTests(): void {
   assert.deepEqual(getIsoWeekInfo(2026, 12, 31), { weekYear: 2026, week: 53 });
   assert.deepEqual(getIsoWeekInfo(2027, 1, 1), { weekYear: 2026, week: 53 });
   assert.deepEqual(getIsoWeekInfo(2027, 1, 4), { weekYear: 2027, week: 1 });
+
+  // Image parsing, stripping, metrics, collage layout, and localization
+  assert.equal(isImageFileName("photo.PNG"), true);
+  assert.equal(isImageFileName("folder/trip.jpg#anchor"), true);
+  assert.equal(isImageFileName("https://example.com/a.webp?w=800"), true);
+  assert.equal(isImageFileName("note.md"), false);
+  assert.equal(isImageFileName("audio.mp3"), false);
+
+  const mixedDoc = [
+    "早安！![[coffee.png|300]] 和 ![[morning.jpg|朝阳]]",
+    "看看代码示例 `![[not-an-image.png]]`",
+    "```md",
+    "![[fenced.png]]",
+    "```",
+    "![外链](https://example.com/sky.webp \"sky\")",
+    "![[nested-note]]",
+  ].join("\n");
+  const extracted = extractImagesFromMarkdown(mixedDoc);
+  assert.equal(extracted.length, 3);
+  assert.equal(extracted[0].target, "coffee.png");
+  assert.equal(extracted[0].alt, "");
+  assert.equal(extracted[1].target, "morning.jpg");
+  assert.equal(extracted[1].alt, "朝阳");
+  assert.equal(extracted[2].target, "https://example.com/sky.webp");
+  assert.equal(extracted[2].isExternal, true);
+
+  const strippedDoc = stripImagesFromMarkdown(mixedDoc);
+  assert.ok(strippedDoc.includes("`![[not-an-image.png]]`"));
+  assert.ok(strippedDoc.includes("![[fenced.png]]"));
+  assert.ok(strippedDoc.includes("![[nested-note]]"));
+  assert.equal(strippedDoc.includes("coffee.png"), false);
+  assert.equal(strippedDoc.includes("sky.webp"), false);
+
+  const imageOnlyMetrics = computeContentMetrics("![[Pasted image 20261229120000.png]]");
+  assert.deepEqual(imageOnlyMetrics, { hasContent: true, charCount: 0, imageCount: 1 });
+  const textAndImageMetrics = computeContentMetrics("你好 ![[pic.png]] 世界");
+  assert.deepEqual(textAndImageMetrics, { hasContent: true, charCount: 4, imageCount: 1 });
+
+  for (const locStrings of [sCN, sTW, sEN, sJA]) {
+    assert.ok(Boolean(locStrings.insertImageTitle.trim()));
+    assert.ok(Boolean(locStrings.removeImageTitle.trim()));
+    assert.ok(Boolean(locStrings.imageCountTitle(2).trim()));
+    assert.ok(Boolean(locStrings.imageCountShort(2).trim()));
+    assert.ok(Boolean(locStrings.viewImagesTitle(2).trim()));
+    assert.ok(Boolean(locStrings.lightboxPrevTitle.trim()));
+    assert.ok(Boolean(locStrings.lightboxNextTitle.trim()));
+    assert.ok(Boolean(locStrings.noticeImageInsertFailed.trim()));
+    assert.ok(Boolean(locStrings.noticeRightPageTextOnly.trim()));
+  }
+
+  // Edit-mode image composition, date-based naming, and cursor year detection
+  assert.equal(
+    composeSectionWithImages("\n\n今天去了美术馆。\n第二行。\n\n", ["![[2026-12-29-1.jpg]]", "![[2026-12-29-2.png]]"]),
+    "今天去了美术馆。\n第二行。\n\n![[2026-12-29-1.jpg]]\n![[2026-12-29-2.png]]"
+  );
+  assert.equal(composeSectionWithImages("\n\n只有文字\n\n", []), "只有文字");
+  assert.equal(composeSectionWithImages("   \n  ", ["![[a.jpg]]"]), "![[a.jpg]]");
+  assert.equal(composeSectionWithImages("", []), "");
+
+  assert.equal(formatDateImagePrefix(2026, 3, 7), "2026-03-07");
+  assert.equal(computeNextImageSequence([], "2026-12-29"), 1);
+  assert.equal(
+    computeNextImageSequence(
+      ["2026-12-29-1.jpg", "2026-12-29-3.png", "2026-12-28-9.jpg", "notes.md"],
+      "2026-12-29"
+    ),
+    4
+  );
+
+  const diaryDoc = [
+    "前言",
+    "## 2026 周二",
+    "```md",
+    "## 2099 Fake",
+    "```",
+    "正文",
+    "## 2028 周五",
+    "另一年",
+    "---",
+    "自由右页内容",
+  ].join("\n");
+  assert.equal(detectYearAtLine(diaryDoc, 0, 2), null);
+  assert.equal(detectYearAtLine(diaryDoc, 5, 2), 2026);
+  assert.equal(detectYearAtLine(diaryDoc, 7, 2), 2028);
+  assert.equal(detectYearAtLine(diaryDoc, 9, 2), null);
+
+  assert.equal(isLineInRightPage(diaryDoc, 0, 2), false);
+  assert.equal(isLineInRightPage(diaryDoc, 2, 2), false);
+  assert.equal(isLineInRightPage(diaryDoc, 5, 2), false);
+  assert.equal(isLineInRightPage(diaryDoc, 7, 2), false);
+  assert.equal(isLineInRightPage(diaryDoc, 8, 2), true);
+  assert.equal(isLineInRightPage(diaryDoc, 9, 2), true);
+
+  const fencedDividerDoc = [
+    "## 2026 周二",
+    "```md",
+    "---",
+    "```",
+    "仍在年卡片中",
+    "---",
+    "自由右页",
+  ].join("\n");
+  assert.equal(isLineInRightPage(fencedDividerDoc, 2, 2), false);
+  assert.equal(isLineInRightPage(fencedDividerDoc, 4, 2), false);
+  assert.equal(isLineInRightPage(fencedDividerDoc, 5, 2), true);
+  assert.equal(isLineInRightPage(fencedDividerDoc, 6, 2), true);
+
+  assert.equal(isPathInsideFolder("Journal 26-30/images/2026-12-29-1.svg", "Journal 26-30/images"), true);
+  assert.equal(isPathInsideFolder("Journal 26-30/images-backup/a.png", "Journal 26-30/images"), false);
+  assert.equal(isPathInsideFolder("assets/a.png", "Journal 26-30/images"), false);
+  assert.equal(isSvgImagePath("Drawing 2026-12-29.SVG"), true);
+  assert.equal(isSvgImagePath("Journal 26-30/images/2026-12-29-1.svg?v=1#top"), true);
+  assert.equal(isSvgImagePath("2026-12-29-1.png"), false);
+
+  // Strategy A monotonic numbering after deletion
+  assert.equal(
+    computeNextImageSequence(["2026-12-29-1.jpg", "2026-12-29-2.svg"], "2026-12-29"),
+    3
+  );
+  assert.equal(
+    computeNextImageSequence(["2026-12-29-1.jpg", "2026-12-29-3.svg"], "2026-12-29"),
+    4
+  );
+
+  // Single-pass day note parser caches imageCount & previewText alongside rightPage
+  const parsedNote = parseDayNoteFromMarkdown(
+    [
+      "## 2026 周二",
+      "你好 **世界** ![[2026-12-29-1.jpg]] ![[2026-12-29-2.png]]",
+      "## 2027 周三",
+      "![[only.png]]",
+      "---",
+      "右页随笔",
+    ].join("\n"),
+    2,
+    [2026, 2027]
+  );
+  const s2026 = parsedNote.sections.get(2026);
+  const s2027 = parsedNote.sections.get(2027);
+  assert.equal(s2026?.hasContent, true);
+  assert.equal(s2026?.charCount, 8);
+  assert.equal(s2026?.imageCount, 2);
+  assert.equal(s2026?.previewText, "你好 世界");
+  assert.equal(s2027?.hasContent, true);
+  assert.equal(s2027?.charCount, 0);
+  assert.equal(s2027?.imageCount, 1);
+  assert.equal(s2027?.previewText, "");
+  assert.equal(parsedNote.rightPage.hasContent, true);
+  assert.equal(parsedNote.rightPage.content, "右页随笔");
 
   console.log("All five-year-folio unit tests passed!");
 }

@@ -8,6 +8,19 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.6.0] - 2026-12-30
+
+#### Added
+- **Native image support for 5-year cards**: Insert images into left-page year cards (Compact, Large Peek, Focus Mode, and raw daily notes) using Obsidian's native paste, drag-and-drop, mobile toolbar attachments, or iOS Markdown vector drawings—with no extra upload buttons cluttering the UI.
+- **Clean edit tray, Polaroid previews & lightbox**: Attached images stay neatly in a 1:1 thumbnail tray below the text while editing (clicking opens a frosted-glass fullscreen lightbox and returns straight to editing on close), display as corner Polaroid stacks or a centered fan in preview, and appear as a minimalist placeholder icon in the Large Month Grid only on image-only entries.
+- **Automatic image archival, renaming & safe cleanup**: Newly attached images (including iOS `.svg` drawings) are automatically archived to `<Diary Folder>/images/` and renamed to `YYYY-MM-DD-N.<ext>` with monotonic numbering; removing an image from the edit tray safely moves it to Obsidian's trash only when unused elsewhere in the vault.
+
+#### Changed
+- **Text-only Free Right Page**: Kept the Free Right Page dedicated to written reflection by blocking newly pasted, dragged, or inserted images with a subtle notice (while preserving any pre-existing historical images untouched).
+- **Smoother two-stage Large Peek close**: Exiting Large Peek while editing now collapses the active card back to the 5-year preview first before returning to the calendar grid.
+- **Cleaner Compact calendar footer**: Removed the redundant bottom-right 5-year color legend to keep the Compact view simpler.
+- **Refinements & documentation**: Improved inline image layout, fullscreen preview compatibility, indexing/rendering performance, and updated the multilingual READMEs and screenshots.
+
 ### [0.5.3] - 2026-12-24
 
 #### Changed
@@ -135,6 +148,19 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.6.0] - 2026-12-30
+
+#### 新增（Added）
+- **左页 5 年卡片支持原生图片记录**：可在紧凑视图、大格弹窗、专注模式及原日记文件的年份区域中，直接通过 Obsidian 原生方式（桌面端粘贴/拖拽、移动端工具栏附件与 iOS Markdown 矢量绘图）添加图片，界面不增设多余插图按钮。
+- **底部 1:1 编辑托盘、拍立得预览与灯箱大图**：编辑态图片自动排布在文字下方的 1:1 缩略图托盘中（点击开启毛玻璃全屏预览，关闭后直接回到编辑态；已有图片时末尾保留 `+` 格子）；预览态以角标拍立得叠片或纯图扇形呈现；大格月历仅在「无文字且有图片」的年份行显示极简占位图标。
+- **图片自动归档、重命名与安全清理**：新上传的图片及 iOS 矢量绘图自动归档至 `<日记根目录>/images/` 并按日期单调递增重命名为 `YYYY-MM-DD-N.<原扩展名>`；在编辑托盘移除图片时，仅在未被仓库内其他位置引用时才安全移入回收站。
+
+#### 优化（Changed）
+- **自由右页回归纯文字**：`---` 分割线以下的自由右页阻止新增图片并给出轻提示，专注于文字回溯与自我对话（历史已有图片保持原样无损保留）。
+- **大格弹窗两段式收起动效**：在大格弹窗编辑态下点击空白或快捷键关闭时，会先平滑收起回 5 年预览态，再回到月历主视图。
+- **精简紧凑视图页脚**：移除紧凑月历右下角的五年圆点图例，界面更清爽克制。
+- **体验打磨、性能优化与文档更新**：优化图文混排、外部大图预览关闭时的编辑态衔接与整体索引渲染性能，并同步更新多语言 README 与最新界面截图。
 
 ### [0.5.3] - 2026-12-24
 

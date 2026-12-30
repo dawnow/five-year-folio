@@ -21,13 +21,9 @@ export interface Strings {
 
   filterFocus: string;
   filterAll: string;
-  focusModeBtn: string;
-  focusModeEnterTitle: string;
   focusModeExitTitle: string;
   prevDay: string;
   nextDay: string;
-  focusFooterHint: string;
-  focusFooterHintMobile: string;
   densityFocused: string;
   densityAll: string;
 
@@ -60,11 +56,6 @@ export interface Strings {
   missingDaysTitleCompact: string;
   missingDaysTitleLarge: string;
   missingDotTitle: (year: number) => string;
-  heatLegendTitle: (year: number, t1: number, t2: number, t3: number) => string;
-  heatTooltipTitle: (year: number) => string;
-  heatTooltipRange: (t1: number, t2: number, t3: number) => string;
-  heatLess: string;
-  heatMore: string;
   leapDayPillCompact: string;
   leapDayBtnLarge: string;
   largeOpenNoteTitle: string;
@@ -84,14 +75,8 @@ export interface Strings {
   noticeSaveFailed: string;
   showAllYears: (total: number) => string;
 
-  popoverAriaLabel: (monthDay: string) => string;
-  toggleSourceModeTitle: string;
-  toggleLivePreviewTitle: string;
   openHeadingTitle: string;
   closeTitle: string;
-  popoverFooterHint: string;
-  popoverFooterHintMobile: string;
-  rightPageFooterHint: string;
   flipToRightPageTitle: string;
   flipToLeftPageTitle: string;
   expandToFocusTitle: string;
@@ -99,11 +84,18 @@ export interface Strings {
   zenSpreadCloseTitle: string;
   rightPageBadge: string;
   rightPagePlaceholder: string;
-  previewEmptyHint: string;
-  otherYearsRefTitle: string;
   noticePopoverSaveFailed: string;
 
   imagePlaceholder: string;
+  insertImageTitle: string;
+  removeImageTitle: string;
+  imageCountTitle: (count: number) => string;
+  imageCountShort: (count: number) => string;
+  viewImagesTitle: (count: number) => string;
+  lightboxPrevTitle: string;
+  lightboxNextTitle: string;
+  noticeImageInsertFailed: string;
+  noticeRightPageTextOnly: string;
 
   settingFolderName: string;
   settingFolderDesc: string;
@@ -141,8 +133,6 @@ export interface Strings {
   settingLargeDensityDesc: string;
   densityOptFocused: string;
   densityOptAll: string;
-  settingHeatmapName: string;
-  settingHeatmapDesc: string;
   settingEditorModeName: string;
   settingEditorModeDesc: string;
   editorModeLivePreview: string;
@@ -218,13 +208,9 @@ export const zhCN: Strings = {
 
   filterFocus: "今年",
   filterAll: "五年",
-  focusModeBtn: "专注",
-  focusModeEnterTitle: "专注模式：隐藏月历与往年，居中纯粹写作",
   focusModeExitTitle: "退出专注模式 (Esc)",
   prevDay: "前一天",
   nextDay: "后一天",
-  focusFooterHint: "自动保存 · ↑↓ 切年 · 点击空白收起预览 · Esc 退出专注",
-  focusFooterHintMobile: "自动保存",
   densityFocused: "今年",
   densityAll: "五年",
 
@@ -253,12 +239,6 @@ export const zhCN: Strings = {
   missingDaysTitleCompact: "点击按倒序跳转到待补写日期",
   missingDaysTitleLarge: "点击按倒序定位到待补写日期",
   missingDotTitle: (year) => `${year}年这一天待补写`,
-  heatLegendTitle: (year, t1, t2, t3) =>
-    `按 ${year} 年字数深浅：≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
-  heatTooltipTitle: (year) => `${year} 年字数深浅`,
-  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
-  heatLess: "少",
-  heatMore: "多",
   leapDayPillCompact: "02月29日 (闰日)",
   leapDayBtnLarge: "查看或编辑 02月29日（闰日）",
   largeOpenNoteTitle: "在编辑器中打开笔记",
@@ -278,14 +258,8 @@ export const zhCN: Strings = {
   noticeSaveFailed: "保存失败，请检查文件权限。",
   showAllYears: (total) => `显示全部 ${total} 年`,
 
-  popoverAriaLabel: (monthDay) => `${monthDay} 编辑卡片`,
-  toggleSourceModeTitle: "切换源码模式",
-  toggleLivePreviewTitle: "切换实时预览",
   openHeadingTitle: "在笔记中打开该年份标题",
   closeTitle: "关闭 (Esc)",
-  popoverFooterHint: "自动保存 · ↑↓ 切年 · ⌘↵ / Esc / 点击卡片外关闭",
-  popoverFooterHintMobile: "自动保存 · 点击卡片外或 × 关闭",
-  rightPageFooterHint: "自动保存 · ⌘↵ / Esc / 点击卡片外关闭",
   flipToRightPageTitle:
     "翻到右页：如 Hobonichi 空白右页般自由记录回溯感想（保存在同文档末尾 --- 分隔线下方，建议正文中避免使用 ---）",
   flipToLeftPageTitle: "翻回左页（五年记录）",
@@ -295,11 +269,18 @@ export const zhCN: Strings = {
   zenSpreadCloseTitle: "收起对折页（回到单页专注）",
   rightPageBadge: "自由右页",
   rightPagePlaceholder: "记忆让你认出「穿越时间的同一个我」，承诺让你「尽管变迁仍保持恒定」。",
-  previewEmptyHint: "这一天暂无内容，点击右上角铅笔开始记录。",
-  otherYearsRefTitle: "同日其他年份回顾",
   noticePopoverSaveFailed: "保存五年日记失败，请检查文件权限。",
 
   imagePlaceholder: "[图片]",
+  insertImageTitle: "插入图片",
+  removeImageTitle: "移除图片",
+  imageCountTitle: (count) => `${count} 张图片`,
+  imageCountShort: (count) => `${count} 图`,
+  viewImagesTitle: (count) => `查看大图（${count} 张）`,
+  lightboxPrevTitle: "上一张",
+  lightboxNextTitle: "下一张",
+  noticeImageInsertFailed: "插入图片失败，请稍后重试",
+  noticeRightPageTextOnly: "自由右页仅用于文字书写",
 
   settingFolderName: "五年日记文件夹",
   settingFolderDesc: "存放五年日记 Markdown 文件的根目录（例如 Journal 26-30）。",
@@ -337,8 +318,6 @@ export const zhCN: Strings = {
   settingLargeDensityDesc: "「今年」模式仅显示已写年份与当年入口；「五年」模式固定显示全部五年条目。",
   densityOptFocused: "今年（已写 + 当年）",
   densityOptAll: "五年（全五年展开）",
-  settingHeatmapName: "字数热力分档阈值",
-  settingHeatmapDesc: "用 3 个递增数字划分 L1–L4 颜色深浅，例如 40, 120, 260（分别对应简记、常规、详记、长篇上限）。",
   settingEditorModeName: "编辑模式",
   settingEditorModeDesc:
     "控制紧凑卡片、大格弹窗、自由右页与专注模式中嵌入式编辑器的默认呈现方式。",
@@ -435,13 +414,9 @@ export const zhTW: Strings = {
 
   filterFocus: "今年",
   filterAll: "五年",
-  focusModeBtn: "專注",
-  focusModeEnterTitle: "專注模式：隱藏月曆與往年，置中純粹寫作",
   focusModeExitTitle: "退出專注模式 (Esc)",
   prevDay: "前一天",
   nextDay: "後一天",
-  focusFooterHint: "自動儲存 · ↑↓ 切年 · 點擊空白收起預覽 · Esc 退出專注",
-  focusFooterHintMobile: "自動儲存",
   densityFocused: "今年",
   densityAll: "五年",
 
@@ -470,12 +445,6 @@ export const zhTW: Strings = {
   missingDaysTitleCompact: "點擊按倒序跳轉到待補寫日期",
   missingDaysTitleLarge: "點擊按倒序定位到待補寫日期",
   missingDotTitle: (year) => `${year}年這一天待補寫`,
-  heatLegendTitle: (year, t1, t2, t3) =>
-    `按 ${year} 年字數深淺：≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
-  heatTooltipTitle: (year) => `${year} 年字數深淺`,
-  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} 字`,
-  heatLess: "少",
-  heatMore: "多",
   leapDayPillCompact: "02月29日 (閏日)",
   leapDayBtnLarge: "檢視或編輯 02月29日（閏日）",
   largeOpenNoteTitle: "在編輯器中開啟筆記",
@@ -495,14 +464,8 @@ export const zhTW: Strings = {
   noticeSaveFailed: "儲存失敗，請檢查檔案權限。",
   showAllYears: (total) => `顯示全部 ${total} 年`,
 
-  popoverAriaLabel: (monthDay) => `${monthDay} 編輯卡片`,
-  toggleSourceModeTitle: "切換原始碼模式",
-  toggleLivePreviewTitle: "切換即時預覽",
   openHeadingTitle: "在筆記中開啟該年份標題",
   closeTitle: "關閉 (Esc)",
-  popoverFooterHint: "自動儲存 · ↑↓ 切年 · ⌘↵ / Esc / 點擊卡片外關閉",
-  popoverFooterHintMobile: "自動儲存 · 點擊卡片外或 × 關閉",
-  rightPageFooterHint: "自動儲存 · ⌘↵ / Esc / 點擊卡片外關閉",
   flipToRightPageTitle:
     "翻到右頁：如 Hobonichi 空白右頁般自由記錄回溯感想（儲存在同文件末尾 --- 分隔線下方，建議正文中避免使用 ---）",
   flipToLeftPageTitle: "翻回左頁（五年記錄）",
@@ -512,11 +475,18 @@ export const zhTW: Strings = {
   zenSpreadCloseTitle: "收起對折頁（回到單頁專注）",
   rightPageBadge: "自由右頁",
   rightPagePlaceholder: "記憶讓你認出「穿越時間的同一個我」，承諾讓你「儘管變遷仍保持恆定」。",
-  previewEmptyHint: "這一天暫無內容，點擊右上角鉛筆開始記錄。",
-  otherYearsRefTitle: "同日其他年份回顧",
   noticePopoverSaveFailed: "儲存五年日記失敗，請檢查檔案權限。",
 
   imagePlaceholder: "[圖片]",
+  insertImageTitle: "插入圖片",
+  removeImageTitle: "移除圖片",
+  imageCountTitle: (count) => `${count} 張圖片`,
+  imageCountShort: (count) => `${count} 圖`,
+  viewImagesTitle: (count) => `檢視大圖（${count} 張）`,
+  lightboxPrevTitle: "上一張",
+  lightboxNextTitle: "下一張",
+  noticeImageInsertFailed: "插入圖片失敗，請稍後重試",
+  noticeRightPageTextOnly: "自由右頁僅用於文字書寫",
 
   settingFolderName: "五年日記資料夾",
   settingFolderDesc: "存放五年日記 Markdown 檔案的根目錄（例如 Journal 26-30）。",
@@ -554,8 +524,6 @@ export const zhTW: Strings = {
   settingLargeDensityDesc: "「今年」模式僅顯示已寫年份與當年入口；「五年」模式固定顯示全部五年條目。",
   densityOptFocused: "今年（已寫 + 當年）",
   densityOptAll: "五年（全五年展開）",
-  settingHeatmapName: "字數熱力分檔閾值",
-  settingHeatmapDesc: "用 3 個遞增數字劃分 L1–L4 顏色深淺，例如 40, 120, 260（分別對應簡記、常規、詳記、長篇上限）。",
   settingEditorModeName: "編輯模式",
   settingEditorModeDesc:
     "控制緊湊卡片、大格彈窗、自由右頁與專注模式中嵌入式編輯器的預設呈現方式。",
@@ -652,13 +620,9 @@ export const en: Strings = {
 
   filterFocus: "1Y",
   filterAll: "5Y",
-  focusModeBtn: "Zen",
-  focusModeEnterTitle: "Focus writing mode: distraction-free centered editor",
   focusModeExitTitle: "Exit focus writing mode (Esc)",
   prevDay: "Previous day",
   nextDay: "Next day",
-  focusFooterHint: "Auto-saves · ↑↓ switch year · click blank area to collapse · Esc to exit",
-  focusFooterHintMobile: "Auto-saves",
   densityFocused: "1Y",
   densityAll: "5Y",
 
@@ -687,12 +651,6 @@ export const en: Strings = {
   missingDaysTitleCompact: "Click to cycle through missing days (newest first)",
   missingDaysTitleLarge: "Click to jump through missing days (newest first)",
   missingDotTitle: (year) => `Missing entry for ${year}`,
-  heatLegendTitle: (year, t1, t2, t3) =>
-    `${year} length tiers: ≤${t1} / ≤${t2} / ≤${t3} / >${t3} chars`,
-  heatTooltipTitle: (year) => `${year} entry length`,
-  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3} chars`,
-  heatLess: "Less",
-  heatMore: "More",
   leapDayPillCompact: "Feb 29 (leap)",
   leapDayBtnLarge: "View / edit Feb 29 (leap day)",
   largeOpenNoteTitle: "Open note in editor",
@@ -712,14 +670,8 @@ export const en: Strings = {
   noticeSaveFailed: "Failed to save diary entry. Check file permissions.",
   showAllYears: (total) => `Show all ${total} years`,
 
-  popoverAriaLabel: (monthDay) => `${monthDay} editor`,
-  toggleSourceModeTitle: "Switch to source mode",
-  toggleLivePreviewTitle: "Switch to live preview",
   openHeadingTitle: "Open this year heading in note",
   closeTitle: "Close (Esc)",
-  popoverFooterHint: "Auto-save · ↑↓ switch year · ⌘↵ / Esc / click outside",
-  popoverFooterHintMobile: "Auto-saves · tap outside or × to close",
-  rightPageFooterHint: "Auto-save · ⌘↵ / Esc / click outside",
   flipToRightPageTitle:
     "Flip to right page: a Hobonichi-style free blank page for reflections (saved below --- at the end of this note; avoid using --- in daily entries)",
   flipToLeftPageTitle: "Flip back to left page (five-year entries)",
@@ -730,11 +682,18 @@ export const en: Strings = {
   rightPageBadge: "Free page",
   rightPagePlaceholder:
     "Memory lets you recognize “the same self across time”; promise lets you “remain constant despite change.”",
-  previewEmptyHint: "Nothing written for this day yet. Switch to edit mode to start writing.",
-  otherYearsRefTitle: "Other years on this date",
   noticePopoverSaveFailed: "Failed to save five-year diary section. Check file permissions.",
 
   imagePlaceholder: "[Image]",
+  insertImageTitle: "Insert image",
+  removeImageTitle: "Remove image",
+  imageCountTitle: (count) => (count === 1 ? "1 image" : `${count} images`),
+  imageCountShort: (count) => (count === 1 ? "1 photo" : `${count} photos`),
+  viewImagesTitle: (count) => (count === 1 ? "View image" : `View ${count} images`),
+  lightboxPrevTitle: "Previous image",
+  lightboxNextTitle: "Next image",
+  noticeImageInsertFailed: "Failed to insert image. Please try again.",
+  noticeRightPageTextOnly: "The free right page is for writing only",
 
   settingFolderName: "Five-year diary folder",
   settingFolderDesc: "Root folder containing your five-year diary Markdown files (e.g. Journal 26-30).",
@@ -772,8 +731,6 @@ export const en: Strings = {
   settingLargeDensityDesc: "1Y shows filled years plus the current focus year; 5Y always shows all five years.",
   densityOptFocused: "1Y (filled + current)",
   densityOptAll: "5Y (all 5 years)",
-  settingHeatmapName: "Word-count heatmap thresholds",
-  settingHeatmapDesc: "Three ascending numbers dividing L1–L4 color intensity, e.g. 40, 120, 260.",
   settingEditorModeName: "Editor mode",
   settingEditorModeDesc:
     "Choose how embedded editors render across compact cards, peek modals, free right pages, and focus mode.",
@@ -871,13 +828,9 @@ export const ja: Strings = {
 
   filterFocus: "今年",
   filterAll: "5年",
-  focusModeBtn: "集中",
-  focusModeEnterTitle: "集中モード：カレンダーや他年を隠し、中央エディタで執筆",
   focusModeExitTitle: "集中モードを終了 (Esc)",
   prevDay: "前日",
   nextDay: "翌日",
-  focusFooterHint: "自動保存 · ↑↓ 年切替 · 余白クリックで折りたたみ · Esc で終了",
-  focusFooterHintMobile: "自動保存",
   densityFocused: "今年",
   densityAll: "5年",
 
@@ -906,12 +859,6 @@ export const ja: Strings = {
   missingDaysTitleCompact: "クリックで未記入の日を新しい順に移動",
   missingDaysTitleLarge: "クリックで未記入の日を新しい順にジャンプ",
   missingDotTitle: (year) => `${year}年のこの日が未記入`,
-  heatLegendTitle: (year, t1, t2, t3) =>
-    `${year}年の文字数段階：≤${t1} / ≤${t2} / ≤${t3} / >${t3}文字`,
-  heatTooltipTitle: (year) => `${year}年の文字数段階`,
-  heatTooltipRange: (t1, t2, t3) => `≤${t1} / ≤${t2} / ≤${t3} / >${t3}文字`,
-  heatLess: "少",
-  heatMore: "多",
   leapDayPillCompact: "02月29日 (うるう日)",
   leapDayBtnLarge: "02月29日（うるう日）を表示／編集",
   largeOpenNoteTitle: "ノートをエディタで開く",
@@ -931,14 +878,8 @@ export const ja: Strings = {
   noticeSaveFailed: "保存に失敗しました。ファイルの権限を確認してください。",
   showAllYears: (total) => `全${total}年を表示`,
 
-  popoverAriaLabel: (monthDay) => `${monthDay} 編集カード`,
-  toggleSourceModeTitle: "ソースモードに切り替え",
-  toggleLivePreviewTitle: "ライブプレビューに切り替え",
   openHeadingTitle: "ノートの該当年の見出しを開く",
   closeTitle: "閉じる (Esc)",
-  popoverFooterHint: "自動保存 · ↑↓ 年切替 · ⌘↵ / Esc / 枠外クリックで閉じる",
-  popoverFooterHintMobile: "自動保存 · 枠外タップまたは × で閉じる",
-  rightPageFooterHint: "自動保存 · ⌘↵ / Esc / 枠外クリックで閉じる",
   flipToRightPageTitle:
     "右ページへめくる：ほぼ日手帳のフリーページのように振り返りや感想を自由に記入（同ノート末尾の --- 以下に保存されます／日記本文では --- の使用を控えてください）",
   flipToLeftPageTitle: "左ページ（5年記録）へ戻る",
@@ -949,11 +890,18 @@ export const ja: Strings = {
   rightPageBadge: "フリーページ",
   rightPagePlaceholder:
     "記憶は「時を超えて変わらぬ同じ私」を気づかせ、約束は「移ろいのなかでも揺るがぬ私」を保たせる。",
-  previewEmptyHint: "この日の記録はまだありません。右上の編集アイコンから書き始められます。",
-  otherYearsRefTitle: "同日の他の年の記録",
   noticePopoverSaveFailed: "5年日記の保存に失敗しました。ファイルの権限を確認してください。",
 
   imagePlaceholder: "[画像]",
+  insertImageTitle: "画像を挿入",
+  removeImageTitle: "画像を削除",
+  imageCountTitle: (count) => `${count} 枚の画像`,
+  imageCountShort: (count) => `${count} 枚`,
+  viewImagesTitle: (count) => `画像を見る（${count} 枚）`,
+  lightboxPrevTitle: "前の画像",
+  lightboxNextTitle: "次の画像",
+  noticeImageInsertFailed: "画像の挿入に失敗しました。もう一度お試しください。",
+  noticeRightPageTextOnly: "自由右ページは文章の記録専用です",
 
   settingFolderName: "5年日記フォルダ",
   settingFolderDesc: "5年日記の Markdown ファイルを保存するルートフォルダ（例：Journal 26-30）。",
@@ -991,8 +939,6 @@ export const ja: Strings = {
   settingLargeDensityDesc: "「今年」は記入済みの年と選択中の年を表示し、「5年」は常に5年すべてを表示します。",
   densityOptFocused: "今年（記入済み + 当年）",
   densityOptAll: "5年（5年すべて展開）",
-  settingHeatmapName: "文字数ヒートマップしきい値",
-  settingHeatmapDesc: "L1〜L4 の色の濃さを分ける昇順の数値3つ（例：40, 120, 260）。",
   settingEditorModeName: "編集モード",
   settingEditorModeDesc:
     "コンパクトカード、ポップオーバー、フリー右ページ、集中モードのエディタ表示を切り替えます。",

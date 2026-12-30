@@ -1,8 +1,25 @@
 import * as obsidianModule from "obsidian";
-import { Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import {
+  Editor,
+  MarkdownFileInfo,
+  MarkdownView,
+  Notice,
+  Platform,
+  Plugin,
+  TAbstractFile,
+  TFile,
+  WorkspaceLeaf,
+} from "obsidian";
 import { detectSystemLocale, setActiveLocale, t } from "./i18n";
 import { FiveYearIndex } from "./index/FiveYearIndex";
 import { getToday, parseMonthDayFromPath } from "./parser/dateUtils";
+import {
+  detectYearAtLine,
+  extractImagesFromMarkdown,
+  isImageFileName,
+  isLineInRightPage,
+  isPathInsideFolder,
+} from "./parser/imageUtils";
 import { MAX_YEAR_SLOTS, resolveYearColors } from "./palette";
 import { DEFAULT_SETTINGS, FiveYearSettingTab } from "./settings";
 import { FiveYearSettings } from "./types";
@@ -11,6 +28,17 @@ import {
   prewarmEmbeddedEditor,
   resetEmbeddedEditorCache,
 } from "./views/components/EmbeddedMarkdownEditor";
+import {
+  archiveExistingImageFile,
+  claimRecentlyCreatedImage,
+  collectDataTransferImages,
+  getRecentlyCreatedImagePaths,
+  releaseArchivingImage,
+  resetRecentImageTracker,
+  resolveImageRefFile,
+  saveImageFilesToVault,
+  trackRecentlyCreatedImage,
+} from "./views/components/imageMedia";
 
 function getObsidianLanguageSafe(): string | null {
   const maybeGetLanguage = (obsidianModule as { getLanguage?: () => string }).getLanguage;
@@ -138,6 +166,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     });
 
     this.addSettingTab(new FiveYearSettingTab(this.app, this));
+    this.registerDiaryImageHandlers();
 
     this.app.workspace.onLayoutReady(async () => {
       await this.index.rebuild();
@@ -186,6 +215,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
   onunload(): void {
     this.clearPrewarmHandles();
     resetEmbeddedEditorCache();
+    resetRecentImageTracker();
     this.index?.dispose();
     if (this.rebuildTimer !== null) {
       window.clearTimeout(this.rebuildTimer);
@@ -222,15 +252,6 @@ export default class FiveYearCalendarPlugin extends Plugin {
       this.settings.startupAction !== "open-today-note"
     ) {
       this.settings.startupAction = "none";
-    }
-    const tThresholds = this.settings.heatmapThresholds;
-    if (
-      !Array.isArray(tThresholds) ||
-      tThresholds.length !== 3 ||
-      !tThresholds.every((n) => Number.isInteger(n) && n > 0) ||
-      !(tThresholds[0] < tThresholds[1] && tThresholds[1] < tThresholds[2])
-    ) {
-      this.settings.heatmapThresholds = [...DEFAULT_SETTINGS.heatmapThresholds];
     }
     const span = Math.min(Math.max(1, this.settings.yearSpan || 5), MAX_YEAR_SLOTS);
     this.settings.yearColors = resolveYearColors(this.settings.yearColors, span);
@@ -286,6 +307,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
 
   private queueFileUpdate(file: TFile): void {
     if (this.index.isBatchOperating() || this.index.isSelfSaving(file.path)) return;
+    if (!this.index.isFileInDiaryFolder(file.path) && !this.index.hasFilePath(file.path)) return;
     this.pendingFiles.add(file);
     if (this.flushFilesTimer !== null) {
       window.clearTimeout(this.flushFilesTimer);
@@ -302,6 +324,166 @@ export default class FiveYearCalendarPlugin extends Plugin {
     }, 180);
   }
 
+  private registerDiaryImageHandlers(): void {
+    const handleNativeImageUpload = (
+      evt: ClipboardEvent | DragEvent,
+      editor: Editor,
+      info: MarkdownFileInfo,
+      data: DataTransfer | null
+    ) => {
+      if (evt.defaultPrevented) return;
+      const file = info.file;
+      if (!file || !this.index.isFileInDiaryFolder(file.path)) return;
+      const imageFiles = collectDataTransferImages(data);
+      if (imageFiles.length === 0) return;
+
+      const docValue = editor.getValue();
+      const cursor = editor.getCursor("from");
+      if (isLineInRightPage(docValue, cursor.line, this.settings.headingLevel)) {
+        return;
+      }
+
+      evt.preventDefault();
+      const today = getToday();
+      const md = parseMonthDayFromPath(
+        file.path,
+        this.settings.folderPath,
+        this.settings.filePattern
+      );
+      const detectedYear = detectYearAtLine(
+        docValue,
+        cursor.line,
+        this.settings.headingLevel
+      );
+      const date = {
+        year: detectedYear ?? today.year,
+        month: md?.month ?? today.month,
+        day: md?.day ?? today.day,
+      };
+
+      void (async () => {
+        try {
+          const links = await saveImageFilesToVault(this.app, imageFiles, file, {
+            imagesFolderPath: this.index.getImagesFolderPath(),
+            date,
+          });
+          if (links.length === 0) return;
+          const fromPos = editor.getCursor("from");
+          const toPos = editor.getCursor("to");
+          const lineText = editor.getLine(fromPos.line);
+          const toLineText = editor.getLine(toPos.line);
+          const before = lineText.slice(0, fromPos.ch);
+          const after = toLineText.slice(toPos.ch);
+          const prefix = before.trim().length > 0 ? "\n" : "";
+          const suffix = after.trim().length > 0 ? "\n" : "";
+          editor.replaceSelection(`${prefix}${links.join("\n")}${suffix}`);
+        } catch (err) {
+          console.error("Five-Year Folio: failed to archive diary image:", err);
+          new Notice(t().noticeImageInsertFailed);
+        }
+      })();
+    };
+
+    this.registerEvent(
+      this.app.workspace.on("editor-paste", (evt, editor, info) => {
+        handleNativeImageUpload(evt, editor, info, evt.clipboardData);
+      })
+    );
+
+    this.registerEvent(
+      this.app.workspace.on("editor-drop", (evt, editor, info) => {
+        handleNativeImageUpload(evt, editor, info, evt.dataTransfer);
+      })
+    );
+
+    this.registerEvent(
+      this.app.workspace.on("editor-change", (editor, info) => {
+        if (getRecentlyCreatedImagePaths().length === 0) return;
+        if (!(info instanceof MarkdownView)) return;
+        const file = info.file;
+        if (!file || !this.index.isFileInDiaryFolder(file.path)) return;
+        void this.reconcileNativeMarkdownImages(file, editor.getValue());
+      })
+    );
+  }
+
+  private async reconcileNativeMarkdownImages(noteFile: TFile, docText: string): Promise<void> {
+    const imagesFolder = this.index.getImagesFolderPath();
+    const today = getToday();
+    const md = parseMonthDayFromPath(
+      noteFile.path,
+      this.settings.folderPath,
+      this.settings.filePattern
+    );
+    const lines = docText.split(/\r\n|\n/);
+    const fenceRegex = /^\s*(`{3,}|~{3,})/;
+    const headingRegex = /^(#{1,6})\s+(.+?)\s*$/;
+    const yearHeadingRegex = /^(\d{4})(?:\s+.*)?$/;
+    const dividerRegex = /^\s*---\s*$/;
+    let inFence = false;
+    let fenceChar = "";
+    let fenceLen = 0;
+    let seenYearHeading = false;
+    let currentYear: number | null = null;
+
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+      const line = lines[lineIdx];
+      const fenceMatch = fenceRegex.exec(line);
+      if (fenceMatch) {
+        const marker = fenceMatch[1];
+        if (!inFence) {
+          inFence = true;
+          fenceChar = marker[0];
+          fenceLen = marker.length;
+        } else if (marker[0] === fenceChar && marker.length >= fenceLen) {
+          inFence = false;
+          fenceChar = "";
+          fenceLen = 0;
+        }
+        continue;
+      }
+      if (inFence) continue;
+
+      if (seenYearHeading && dividerRegex.test(line)) break;
+
+      const headingMatch = headingRegex.exec(line);
+      if (headingMatch && headingMatch[1].length === this.settings.headingLevel) {
+        const yearMatch = yearHeadingRegex.exec(headingMatch[2].trim());
+        if (yearMatch) {
+          currentYear = Number.parseInt(yearMatch[1], 10);
+          seenYearHeading = true;
+        }
+        continue;
+      }
+
+      const refs = extractImagesFromMarkdown(line);
+      for (const ref of refs) {
+        if (ref.isExternal) continue;
+        const targetFile = resolveImageRefFile(this.app, ref, noteFile.path);
+        if (!targetFile || isPathInsideFolder(targetFile.path, imagesFolder)) {
+          continue;
+        }
+        if (!claimRecentlyCreatedImage(targetFile.path)) continue;
+        try {
+          const date = {
+            year: currentYear ?? today.year,
+            month: md?.month ?? today.month,
+            day: md?.day ?? today.day,
+          };
+          await archiveExistingImageFile(this.app, targetFile, noteFile, {
+            imagesFolderPath: imagesFolder,
+            date,
+          });
+        } catch (err) {
+          console.error("Five-Year Folio: failed to archive native diary drawing:", err);
+          new Notice(t().noticeImageInsertFailed);
+        } finally {
+          releaseArchivingImage(targetFile.path);
+        }
+      }
+    }
+  }
+
   private registerVaultWatchers(): void {
     this.registerEvent(
       this.app.metadataCache.on("changed", (file) => {
@@ -315,6 +497,18 @@ export default class FiveYearCalendarPlugin extends Plugin {
       this.app.vault.on("modify", (file: TAbstractFile) => {
         if (file instanceof TFile) {
           this.queueFileUpdate(file);
+          if (
+            getRecentlyCreatedImagePaths().length > 0 &&
+            this.index.isFileInDiaryFolder(file.path) &&
+            !this.index.isSelfSaving(file.path)
+          ) {
+            const activeView = this.app.workspace.getActiveViewOfType(FiveYearCalendarView);
+            if (!activeView) {
+              void this.app.vault.cachedRead(file).then((text) => {
+                void this.reconcileNativeMarkdownImages(file, text);
+              });
+            }
+          }
         }
       })
     );
@@ -322,6 +516,12 @@ export default class FiveYearCalendarPlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on("create", (file: TAbstractFile) => {
         if (file instanceof TFile) {
+          if (
+            isImageFileName(file.name) &&
+            !isPathInsideFolder(file.path, this.index.getImagesFolderPath())
+          ) {
+            trackRecentlyCreatedImage(file.path);
+          }
           this.queueFileUpdate(file);
         }
       })

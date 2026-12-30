@@ -1,4 +1,4 @@
-import { CalendarDate, GridDay, HeatLevel, ParsedMonthDay } from "../types";
+import { CalendarDate, GridDay, ParsedMonthDay } from "../types";
 
 const WEEKDAY_NAMES_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
 
@@ -35,7 +35,7 @@ export function getDaysInMonth(year: number, month: number): number {
 /**
  * Validates a calendar month/day pair independent of year (allows 02-29).
  */
-export function isValidMonthDay(month: number, day: number): boolean {
+function isValidMonthDay(month: number, day: number): boolean {
   if (!Number.isInteger(month) || !Number.isInteger(day)) return false;
   if (month < 1 || month > 12) return false;
   const maxDays = getDaysInMonth(2028, month); // 2028 is leap year -> 02-29 valid
@@ -47,7 +47,7 @@ export function getChineseWeekday(year: number, month: number, day: number): str
   return WEEKDAY_NAMES_ZH[date.getDay()];
 }
 
-export function normalizeFolderPath(folderPath: string): string {
+function normalizeFolderPath(folderPath: string): string {
   return folderPath.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
 }
 
@@ -291,48 +291,6 @@ export function getMonthGridDays(year: number, month: number, weekStartsOn: 0 | 
     });
   }
   return cells;
-}
-
-export function getWeekDays(date: CalendarDate, weekStartsOn: 0 | 1): CalendarDate[] {
-  const d = new Date(date.year, date.month - 1, date.day);
-  const weekday = d.getDay();
-  const offset = (weekday - weekStartsOn + 7) % 7;
-  const start = shiftDate(date, -offset);
-  const days: CalendarDate[] = [];
-  for (let i = 0; i < 7; i++) {
-    days.push(shiftDate(start, i));
-  }
-  return days;
-}
-
-export function getCharCountLevel(
-  charCount: number,
-  thresholds: [number, number, number]
-): HeatLevel {
-  if (charCount <= 0) return 0;
-  if (charCount <= thresholds[0]) return 1;
-  if (charCount <= thresholds[1]) return 2;
-  if (charCount <= thresholds[2]) return 3;
-  return 4;
-}
-
-export function parseHeatmapThresholds(raw: string): [number, number, number] | null {
-  const parts = raw
-    .trim()
-    .split(/[,，/\s]+/)
-    .filter(Boolean);
-  if (parts.length !== 3) return null;
-  const nums = parts.map((p) => Number(p));
-  if (nums.some((n) => !Number.isInteger(n) || n <= 0)) return null;
-  const [a, b, c] = nums;
-  if (!(a < b && b < c)) return null;
-  return [a, b, c];
-}
-
-export function getWeekdayHeaders(weekStartsOn: 0 | 1): string[] {
-  return weekStartsOn === 1
-    ? ["一", "二", "三", "四", "五", "六", "日"]
-    : ["日", "一", "二", "三", "四", "五", "六"];
 }
 
 export function stripMarkdownForPreview(

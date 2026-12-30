@@ -2,15 +2,26 @@ import { App, Component, MarkdownRenderer, Notice, Platform, TFile, setIcon } fr
 import { getEditorPlaceholder } from "../../constants";
 import { formatMonthDay, getActiveLocale, getLocalizedWeekday, t } from "../../i18n";
 import { FiveYearIndex, getVisibleYearsForEntry } from "../../index/FiveYearIndex";
+import {
+  composeSectionWithImages,
+  extractImagesFromMarkdown,
+  stripImagesFromMarkdown,
+} from "../../parser/imageUtils";
 import { computeContentMetrics } from "../../parser/sectionParser";
 import { YearFilter } from "../../types";
 import { EmbeddedSectionEditor } from "./EmbeddedMarkdownEditor";
 import {
+  EditMediaTrayController,
+  hasExternalOverlayOpen,
+  isExternalOverlayTarget,
+  mountCardMediaTray,
+  renderPolaroidStack,
+} from "./imageMedia";
+import {
   CardHeightAnimEntry,
-  alignElementAboveMobileKeyboard,
   animateCardHeightTransitions,
   bindDoubleTap,
-  getSectionHeatLevel,
+  createMobileKeyboardAligner,
   getYearRelationBadge,
   getYearSlotIndex,
   playPageTurnIn,
@@ -26,10 +37,10 @@ export interface YearCardsPanelOptions {
   focusYear: number;
   configuredYears: number[];
   yearFilter: YearFilter;
-  heatmapThresholds: [number, number, number];
   renderComponent: Component;
   sourceMode?: boolean;
   showCardCharCount?: boolean;
+  enableBackdropBlur?: boolean;
   spacious?: boolean;
   onContentSaved?: () => void;
   onEditEnd?: () => void;
@@ -53,7 +64,6 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     focusYear,
     configuredYears,
     yearFilter,
-    heatmapThresholds,
     renderComponent,
   } = opts;
   const strings = t();
@@ -209,62 +219,19 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
   };
 
   const cardMap = new Map<number, CardHeightAnimEntry>();
-  let mobileScrollTimers: number[] = [];
-  let mobileAlignWindowUntil = 0;
-  let lastMobileViewportHeight = window.visualViewport?.height ?? window.innerHeight;
 
   const getMobileScrollContainer = (): HTMLElement | null => {
     const ws = panel.closest(".fyc-workspace");
     return ws && ws.instanceOf(HTMLElement) ? ws : null;
   };
 
-  const clearMobileScrollTimers = () => {
-    for (const timerId of mobileScrollTimers) {
-      window.clearTimeout(timerId);
-    }
-    mobileScrollTimers = [];
-  };
-
-  const alignCardAboveMobileKeyboard = (year: number, behavior: ScrollBehavior = "smooth") => {
-    if (!Platform.isMobile || activeEditingYear !== year) return;
-    const scrollContainer = getMobileScrollContainer();
-    const nodes = cardMap.get(year);
-    if (!scrollContainer || !nodes) return;
-    alignElementAboveMobileKeyboard(scrollContainer, nodes.cardEl, {
-      behavior,
-      reducedMotion: prefersReducedMotion(),
-    });
-  };
-
-  const scheduleMobileCardAlign = (year: number) => {
-    if (!Platform.isMobile) return;
-    clearMobileScrollTimers();
-    mobileAlignWindowUntil = Date.now() + 1000;
-    window.requestAnimationFrame(() => alignCardAboveMobileKeyboard(year, "smooth"));
-    for (const delayMs of [180, 340, 540]) {
-      const timerId = window.setTimeout(() => {
-        alignCardAboveMobileKeyboard(year, "smooth");
-      }, delayMs);
-      mobileScrollTimers.push(timerId);
-    }
-  };
-
-  const onMobileViewportResize = () => {
-    if (!Platform.isMobile) return;
-    const currentHeight = window.visualViewport?.height ?? window.innerHeight;
-    if (
-      activeEditingYear !== null &&
-      (Date.now() < mobileAlignWindowUntil || currentHeight < lastMobileViewportHeight - 60)
-    ) {
-      alignCardAboveMobileKeyboard(activeEditingYear, "smooth");
-    }
-    lastMobileViewportHeight = currentHeight;
-  };
-
-  const onMobileUserTouchMove = () => {
-    clearMobileScrollTimers();
-    mobileAlignWindowUntil = 0;
-  };
+  const mobileAligner = createMobileKeyboardAligner({
+    getScrollContainer: getMobileScrollContainer,
+    getTargetEl: () =>
+      activeEditingYear !== null ? (cardMap.get(activeEditingYear)?.cardEl ?? null) : null,
+    isActive: () => activeEditingYear !== null,
+    reducedMotion: prefersReducedMotion,
+  });
 
   const syncListEditingState = () => {
     list.toggleClass("has-editing-card", activeEditingYear !== null);
@@ -336,18 +303,15 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
   const mobileScrollEl = Platform.isMobile ? getMobileScrollContainer() : null;
   if (Platform.isMobile) {
-    window.addEventListener("resize", onMobileViewportResize);
-    window.visualViewport?.addEventListener("resize", onMobileViewportResize);
-    mobileScrollEl?.addEventListener("touchmove", onMobileUserTouchMove, { passive: true });
+    mobileScrollEl?.addEventListener("touchmove", mobileAligner.handleTouchMove, {
+      passive: true,
+    });
   }
 
   renderComponent.register(() => {
-    clearMobileScrollTimers();
-    mobileAlignWindowUntil = 0;
+    mobileAligner.destroy();
     if (Platform.isMobile) {
-      window.removeEventListener("resize", onMobileViewportResize);
-      window.visualViewport?.removeEventListener("resize", onMobileViewportResize);
-      mobileScrollEl?.removeEventListener("touchmove", onMobileUserTouchMove);
+      mobileScrollEl?.removeEventListener("touchmove", mobileAligner.handleTouchMove);
       mobileScrollEl?.removeClass("is-mobile-editing");
     }
     for (const cardYear of cardMap.keys()) {
@@ -405,6 +369,10 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           placeholder: strings.rightPagePlaceholder,
           sourceMode: editorSourceMode,
           minHeightPx: Math.max(180, targetSheetHeight - 26),
+          ensureFile: () => index.ensureDayFile(month, day),
+          disallowImages: true,
+          lightboxTitle: `${formatMonthDay(month, day)} · ${strings.rightPageBadge}`,
+          enableBackdropBlur: opts.enableBackdropBlur,
           onChange: (value, composing) => {
             rightDraft = value;
             updateFlipButton();
@@ -528,11 +496,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       activeEditCleanup = null;
     });
 
-    const applyCardHeatClasses = (level: number, hasContent: boolean) => {
-      for (let i = 0; i <= 4; i++) {
-        card.removeClass(`fyc-level-${i}`);
-      }
-      card.addClass(`fyc-level-${level}`);
+    const applyCardContentState = (hasContent: boolean) => {
       card.toggleClass("has-content", hasContent);
       card.toggleClass("is-empty", !hasContent);
     };
@@ -540,18 +504,54 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
     const renderReadMode = async (): Promise<void> => {
       card.removeClass("is-editing");
       cardBody.removeClass("is-preview-truncated");
+      cardBody.removeClass("has-media-preview");
       cardBody.empty();
 
       const latestEntry = index.getEntry(month, day);
       const section = latestEntry?.sections.get(year);
       const hasContent = Boolean(section?.hasContent);
-      const level = getSectionHeatLevel(latestEntry, year, heatmapThresholds);
+      const images = hasContent && section ? extractImagesFromMarkdown(section.content) : [];
+      const textOnlyMarkdown =
+        hasContent && section ? stripImagesFromMarkdown(section.content) : "";
 
-      applyCardHeatClasses(level, hasContent);
-      statusEl.setText(showCardCharCount && hasContent && section ? strings.charCount(section.charCount) : "");
+      applyCardContentState(hasContent);
+      statusEl.setText(
+        showCardCharCount && hasContent && section
+          ? section.charCount > 0
+            ? strings.charCount(section.charCount)
+            : images.length > 0
+              ? strings.imageCountShort(images.length)
+              : ""
+          : ""
+      );
       updatePanelProgress();
 
-      if (hasContent && section) {
+      if (images.length > 0) {
+        const hasText = textOnlyMarkdown.trim().length > 0;
+        cardBody.addClass("has-media-preview");
+        const previewRow = cardBody.createDiv({
+          cls: hasText ? "fyc-card-preview-row" : "fyc-card-preview-row is-media-only",
+        });
+        if (hasText) {
+          const mainCol = previewRow.createDiv({ cls: "fyc-card-preview-main" });
+          const mdEl = mainCol.createDiv({ cls: "fyc-card-markdown markdown-rendered" });
+          await MarkdownRenderer.render(
+            app,
+            textOnlyMarkdown,
+            mdEl,
+            latestEntry?.filePath ?? "",
+            renderComponent
+          );
+        }
+        renderPolaroidStack(previewRow, {
+          app,
+          refs: images,
+          sourcePath: latestEntry?.filePath ?? "",
+          mediaOnly: !hasText,
+          lightboxTitle: `${year} · ${formatMonthDay(month, day)}`,
+          enableBackdropBlur: opts.enableBackdropBlur,
+        });
+      } else if (hasContent && section) {
         const mdEl = cardBody.createDiv({ cls: "fyc-card-markdown markdown-rendered" });
         await MarkdownRenderer.render(
           app,
@@ -579,17 +579,22 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       activeEditingYear = year;
       syncListEditingState();
       cardBody.removeClass("is-preview-truncated");
+      cardBody.removeClass("has-media-preview");
       cardBody.empty();
 
       const latestEntry = index.getEntry(month, day);
       const currentContent = latestEntry?.sections.get(year)?.content ?? "";
+      const initialImages = extractImagesFromMarkdown(currentContent).map((ref) => ref.raw);
+      const initialText = stripImagesFromMarkdown(currentContent);
       const entryAf = latestEntry?.filePath
         ? app.vault.getAbstractFileByPath(latestEntry.filePath)
         : null;
       const entryFile = entryAf instanceof TFile ? entryAf : null;
 
-      let latestDraft = currentContent;
-      let lastSavedContent = currentContent;
+      let latestTextDraft = initialText;
+      let latestImageLinks = [...initialImages];
+      let latestDraft = composeSectionWithImages(latestTextDraft, latestImageLinks);
+      let lastSavedContent = latestDraft;
       let isClosing = false;
       let debounceTimer: number | null = null;
       let blurCheckTimer: number | null = null;
@@ -597,26 +602,12 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       let activeSavePromise: Promise<void> | null = null;
       let pendingTap: { x: number; y: number; time: number; pointerId: number } | null = null;
       let sectionEditor: EmbeddedSectionEditor | null = null;
+      let mediaTray: EditMediaTrayController | null = null;
 
       const OUTSIDE_IGNORE_SELECTOR =
-        ".mobile-toolbar, .suggestion-container, .prompt, .menu, .modal-container, .popover, .fyc-flip-page-btn";
+        ".mobile-toolbar, .suggestion-container, .prompt, .menu, .modal-container, .popover, .fyc-flip-page-btn, .fyc-lightbox-backdrop";
 
-      const isVisibleOverlayOpen = (): boolean => {
-        const nodes = activeDocument.body.querySelectorAll(
-          ".suggestion-container, .prompt, .menu, .modal-container"
-        );
-        for (let i = 0; i < nodes.length; i++) {
-          const el = nodes[i];
-          if (
-            el.instanceOf(HTMLElement) &&
-            el.getClientRects().length > 0 &&
-            window.getComputedStyle(el).display !== "none"
-          ) {
-            return true;
-          }
-        }
-        return false;
-      };
+      const isVisibleOverlayOpen = (): boolean => hasExternalOverlayOpen();
 
       const clearDebounce = () => {
         if (debounceTimer !== null) {
@@ -637,10 +628,16 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           statusEl.setText("");
           return;
         }
-        const { charCount } = computeContentMetrics(latestDraft);
-        statusEl.setText(
-          stateText ? strings.charCountWithState(charCount, stateText) : strings.charCount(charCount)
-        );
+        const { charCount, imageCount } = computeContentMetrics(latestDraft);
+        if (stateText) {
+          statusEl.setText(strings.charCountWithState(charCount, stateText));
+        } else if (charCount > 0) {
+          statusEl.setText(strings.charCount(charCount));
+        } else if (imageCount > 0) {
+          statusEl.setText(strings.imageCountShort(imageCount));
+        } else {
+          statusEl.setText(strings.charCount(0));
+        }
       };
 
       const performSave = async (): Promise<void> => {
@@ -662,6 +659,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
                 sectionEditor.setFile(af);
               }
             }
+            mediaTray?.refresh();
             const { charCount } = computeContentMetrics(latestDraft);
             if (!isClosing && latestDraft === snapshot) {
               statusEl.setText(
@@ -712,6 +710,10 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           sectionEditor.destroy();
           sectionEditor = null;
         }
+        if (mediaTray) {
+          mediaTray.destroy();
+          mediaTray = null;
+        }
         if (activeEditCleanup === cleanupListeners) {
           activeEditCleanup = null;
         }
@@ -729,12 +731,12 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
       }) => {
         if (isClosing) return;
         isClosing = true;
-        clearMobileScrollTimers();
-        mobileAlignWindowUntil = 0;
+        mobileAligner.cancel();
         const beforeHeights = snapshotAllCardHeights();
         if (sectionEditor) {
-          latestDraft = sectionEditor.getValue();
+          latestTextDraft = sectionEditor.getValue();
         }
+        latestDraft = composeSectionWithImages(latestTextDraft, latestImageLinks);
         cleanupListeners();
         await performSave();
         await renderReadMode();
@@ -756,14 +758,21 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         const target = evt.target as HTMLElement | null;
         if (!target) return;
         if (card.contains(target)) return;
-        if (target.closest(OUTSIDE_IGNORE_SELECTOR)) return;
+        if (target.closest(OUTSIDE_IGNORE_SELECTOR) || isExternalOverlayTarget(target)) return;
+        if (isVisibleOverlayOpen()) return;
         void finishEditing();
       };
 
       const onMobilePointerDown = (evt: PointerEvent) => {
         if (isClosing || !Platform.isMobile) return;
         const target = evt.target as HTMLElement | null;
-        if (!target || card.contains(target) || target.closest(OUTSIDE_IGNORE_SELECTOR)) {
+        if (
+          !target ||
+          card.contains(target) ||
+          target.closest(OUTSIDE_IGNORE_SELECTOR) ||
+          isExternalOverlayTarget(target) ||
+          isVisibleOverlayOpen()
+        ) {
           pendingTap = null;
           return;
         }
@@ -780,7 +789,13 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         const tap = pendingTap;
         pendingTap = null;
         const target = evt.target as HTMLElement | null;
-        if (!target || card.contains(target) || target.closest(OUTSIDE_IGNORE_SELECTOR)) {
+        if (
+          !target ||
+          card.contains(target) ||
+          target.closest(OUTSIDE_IGNORE_SELECTOR) ||
+          isExternalOverlayTarget(target) ||
+          isVisibleOverlayOpen()
+        ) {
           return;
         }
         const dx = evt.clientX - tap.x;
@@ -823,26 +838,38 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         app,
         containerEl: cardBody,
         file: entryFile,
-        value: currentContent,
+        value: initialText,
         placeholder: getEditorPlaceholder(locale, Platform.isMobile ? "mobile-inline" : "desktop"),
         sourceMode: editorSourceMode,
         minHeightPx: isSingleFocus ? (Platform.isMobile ? 168 : 240) : 116,
+        ensureFile: () => index.ensureDayFile(month, day),
+        imageSaveOptions: {
+          imagesFolderPath: index.getImagesFolderPath(),
+          date: { year, month, day },
+        },
+        onImagesInserted: (links) => {
+          mediaTray?.appendLinks(links);
+        },
+        lightboxTitle: `${year} · ${formatMonthDay(month, day)}`,
+        enableBackdropBlur: opts.enableBackdropBlur,
         onChange: (value, composing) => {
-          latestDraft = value;
+          latestTextDraft = value;
+          latestDraft = composeSectionWithImages(latestTextDraft, latestImageLinks);
           if (!composing) {
             updateEditingStatus(strings.stateEditing);
             scheduleAutoSave();
           }
         },
         onCompositionEnd: (value) => {
-          latestDraft = value;
+          latestTextDraft = value;
+          latestDraft = composeSectionWithImages(latestTextDraft, latestImageLinks);
           updateEditingStatus(strings.stateEditing);
           scheduleAutoSave();
         },
         onFocus: () => {
           clearBlurCheck();
           if (Platform.isMobile && activeEditingYear === year) {
-            scheduleMobileCardAlign(year);
+            mobileAligner.schedule();
           }
         },
         onBlur: (evt) => {
@@ -856,20 +883,25 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
           clearBlurCheck();
           const related = evt.relatedTarget as HTMLElement | null;
           if (
-            related &&
-            (sectionEditor?.containsTarget(related) ||
-              related.closest(
-                ".suggestion-container, .prompt, .menu, .fyc-flip-page-btn"
-              ))
+            sectionEditor?.isFilePickerOpen() ||
+            (related &&
+              (card.contains(related) ||
+                isExternalOverlayTarget(related) ||
+                related.closest(
+                  ".suggestion-container, .prompt, .menu, .fyc-flip-page-btn, .fyc-lightbox-backdrop"
+                )))
           ) {
             return;
           }
           blurCheckTimer = window.setTimeout(() => {
             blurCheckTimer = null;
             if (isClosing || !sectionEditor) return;
+            const activeEl = activeDocument.activeElement;
             if (
-              sectionEditor.containsTarget(activeDocument.activeElement) ||
-              activeDocument.activeElement?.closest(".fyc-flip-page-btn") ||
+              sectionEditor.isFilePickerOpen() ||
+              card.contains(activeEl) ||
+              isExternalOverlayTarget(activeEl) ||
+              activeEl?.closest(".fyc-flip-page-btn") ||
               isVisibleOverlayOpen()
             ) {
               return;
@@ -879,6 +911,30 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
         },
         onSubmitOrEscape: () => {
           void finishEditing();
+        },
+      });
+
+      mediaTray = mountCardMediaTray({
+        app,
+        index,
+        month,
+        day,
+        year,
+        containerEl: cardBody,
+        initialRawLinks: initialImages,
+        lightboxTitle: `${year} · ${formatMonthDay(month, day)}`,
+        enableBackdropBlur: opts.enableBackdropBlur,
+        getEditor: () => sectionEditor,
+        shouldRestoreFocus: () => !isClosing,
+        onLinksChange: (nextLinks) => {
+          latestImageLinks = nextLinks;
+          latestDraft = composeSectionWithImages(latestTextDraft, latestImageLinks);
+          updateEditingStatus(strings.stateEditing);
+          scheduleAutoSave();
+        },
+        onBeforeTrashSave: async () => {
+          clearDebounce();
+          await performSave();
         },
       });
 
@@ -893,7 +949,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
       if (Platform.isMobile) {
         sectionEditor.focus(true);
-        scheduleMobileCardAlign(year);
+        mobileAligner.schedule();
       } else {
         window.requestAnimationFrame(() => {
           if (!isClosing && sectionEditor) {
@@ -907,7 +963,7 @@ export function renderYearCardsPanel(container: HTMLElement, opts: YearCardsPane
 
     cardBody.addEventListener("click", (evt) => {
       const target = evt.target as HTMLElement | null;
-      if (target && target.closest("a")) return; // allow internal/external links to work
+      if (target && target.closest("a, .fyc-polaroid-stack, .fyc-polaroid-fan")) return;
       enterEditMode();
     });
   }

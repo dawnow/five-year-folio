@@ -10,8 +10,7 @@ import {
 } from "../parser/dateUtils";
 import {
   generateDayTemplate,
-  parseRightPageFromMarkdown,
-  parseSectionsFromMarkdown,
+  parseDayNoteFromMarkdown,
   replaceRightPageSection,
   replaceYearSection,
 } from "../parser/sectionParser";
@@ -46,6 +45,8 @@ function areDayEntriesEqual(prev: DayEntry | undefined, next: DayEntry): boolean
       prevSec.content !== nextSec.content ||
       prevSec.hasContent !== nextSec.hasContent ||
       prevSec.charCount !== nextSec.charCount ||
+      prevSec.imageCount !== nextSec.imageCount ||
+      prevSec.previewText !== nextSec.previewText ||
       prevSec.headingText !== nextSec.headingText ||
       prevSec.weekdayLabel !== nextSec.weekdayLabel
     ) {
@@ -129,8 +130,29 @@ export class FiveYearIndex {
     return getConfiguredYears(this.getSettings());
   }
 
+  getImagesFolderPath(): string {
+    const folder = this.getSettings().folderPath.trim();
+    return folder ? normalizePath(`${folder}/images`) : "images";
+  }
+
+  isFileInDiaryFolder(filePath: string): boolean {
+    const normalized = normalizePath(filePath);
+    if (!normalized.toLowerCase().endsWith(".md")) return false;
+    const settings = this.getSettings();
+    const folder = settings.folderPath.trim();
+    if (folder) {
+      const normalizedFolder = normalizePath(folder);
+      return normalized.startsWith(`${normalizedFolder}/`);
+    }
+    return parseMonthDayFromPath(normalized, settings.folderPath, settings.filePattern) !== null;
+  }
+
   isSelfSaving(path: string): boolean {
     return this.selfSavingTimers.has(path);
+  }
+
+  hasFilePath(filePath: string): boolean {
+    return this.filePathToKey.has(filePath);
   }
 
   hasInitialBuildCompleted(): boolean {
@@ -172,8 +194,11 @@ export class FiveYearIndex {
       for (let j = 0; j < batch.length; j++) {
         const { file, parsed } = batch[j];
         const content = contents[j];
-        const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
-        const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
+        const { sections, rightPage } = parseDayNoteFromMarkdown(
+          content,
+          settings.headingLevel,
+          years
+        );
         nextEntries.set(parsed.key, {
           key: parsed.key,
           month: parsed.month,
@@ -205,8 +230,11 @@ export class FiveYearIndex {
 
     const years = getConfiguredYears(settings);
     const content = await this.app.vault.cachedRead(file);
-    const sections = parseSectionsFromMarkdown(content, settings.headingLevel, years);
-    const rightPage = parseRightPageFromMarkdown(content, settings.headingLevel);
+    const { sections, rightPage } = parseDayNoteFromMarkdown(
+      content,
+      settings.headingLevel,
+      years
+    );
     const nextEntry: DayEntry = {
       key: parsed.key,
       month: parsed.month,
@@ -277,8 +305,11 @@ export class FiveYearIndex {
     this.markSelfSaving(expectedPath, 650);
     try {
       const created = await this.app.vault.create(expectedPath, initialContent);
-      const sections = parseSectionsFromMarkdown(initialContent, settings.headingLevel, years);
-      const rightPage = parseRightPageFromMarkdown(initialContent, settings.headingLevel);
+      const { sections, rightPage } = parseDayNoteFromMarkdown(
+        initialContent,
+        settings.headingLevel,
+        years
+      );
       const key = formatMonthDayKey(month, day);
       this.entries.set(key, {
         key,
@@ -353,7 +384,11 @@ export class FiveYearIndex {
             this.markSelfSaving(expectedPath, 1500);
             const createdFile = await this.app.vault.create(expectedPath, initialContent);
             this.markSelfSaving(createdFile.path, 1500);
-            const sections = parseSectionsFromMarkdown(initialContent, settings.headingLevel, years);
+            const { sections, rightPage } = parseDayNoteFromMarkdown(
+              initialContent,
+              settings.headingLevel,
+              years
+            );
             const key = formatMonthDayKey(month, day);
             this.entries.set(key, {
               key,
@@ -361,6 +396,7 @@ export class FiveYearIndex {
               day,
               filePath: createdFile.path,
               sections,
+              rightPage,
             });
             this.filePathToKey.set(createdFile.path, key);
             created++;
@@ -405,8 +441,11 @@ export class FiveYearIndex {
       );
 
       const key = formatMonthDayKey(month, day);
-      const sections = parseSectionsFromMarkdown(updatedMarkdown, settings.headingLevel, years);
-      const rightPage = parseRightPageFromMarkdown(updatedMarkdown, settings.headingLevel);
+      const { sections, rightPage } = parseDayNoteFromMarkdown(
+        updatedMarkdown,
+        settings.headingLevel,
+        years
+      );
       this.entries.set(key, {
         key,
         month,
@@ -448,8 +487,11 @@ export class FiveYearIndex {
       );
 
       const key = formatMonthDayKey(month, day);
-      const sections = parseSectionsFromMarkdown(updatedMarkdown, settings.headingLevel, years);
-      const rightPage = parseRightPageFromMarkdown(updatedMarkdown, settings.headingLevel);
+      const { sections, rightPage } = parseDayNoteFromMarkdown(
+        updatedMarkdown,
+        settings.headingLevel,
+        years
+      );
       this.entries.set(key, {
         key,
         month,

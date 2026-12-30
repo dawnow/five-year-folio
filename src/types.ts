@@ -10,8 +10,6 @@ export type LayoutMode = "auto" | "compact" | "large";
 
 export type EffectiveLayout = "compact-stacked" | "compact-split" | "large";
 
-export type HeatLevel = 0 | 1 | 2 | 3 | 4;
-
 export type YearFilter = "focus" | "all";
 
 export type LargeCellDensity = "focused" | "all";
@@ -31,7 +29,6 @@ export interface FiveYearSettings {
   yearFilter: YearFilter;
   largeCellDensity: LargeCellDensity;
   editorMode: EditorMode;
-  heatmapThresholds: [number, number, number];
   yearColors: YearColorId[];
   peekBackdropBlur: boolean;
   showCardCharCount: boolean;
@@ -49,6 +46,8 @@ export interface YearSection {
   content: string;
   hasContent: boolean;
   charCount: number;
+  imageCount: number;
+  previewText: string;
   startLine: number;
   endLine: number;
 }

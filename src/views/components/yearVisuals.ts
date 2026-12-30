@@ -1,7 +1,7 @@
+import { Platform } from "obsidian";
 import { t } from "../../i18n";
-import { getCharCountLevel } from "../../parser/dateUtils";
 import { MAX_YEAR_SLOTS } from "../../palette";
-import { DayEntry, HeatLevel } from "../../types";
+import { DayEntry } from "../../types";
 
 export function getYearSlotIndex(year: number, configuredYears: number[]): number {
   const idx = configuredYears.indexOf(year);
@@ -15,22 +15,11 @@ export function getYearRelationBadge(year: number, focusYear: number): string | 
   return null;
 }
 
-export function getSectionHeatLevel(
-  entry: DayEntry | undefined,
-  year: number,
-  thresholds: [number, number, number]
-): HeatLevel {
-  const section = entry?.sections.get(year);
-  const chars = section?.hasContent ? section.charCount : 0;
-  return getCharCountLevel(chars, thresholds);
-}
-
 export function renderYearDotsRow(
   container: HTMLElement,
   entry: DayEntry | undefined,
   configuredYears: number[],
   focusYear: number,
-  thresholds: [number, number, number],
   size: "sm" | "xs" = "sm"
 ): void {
   const strings = t();
@@ -43,13 +32,11 @@ export function renderYearDotsRow(
     const hasContent = Boolean(section?.hasContent);
     const slot = getYearSlotIndex(year, configuredYears);
     const isFocus = year === focusYear;
-    const level = getSectionHeatLevel(entry, year, thresholds);
 
     const dot = dotsEl.createSpan({
       cls: [
         "fyc-dot",
         `fyc-year-slot-${slot}`,
-        `fyc-level-${level}`,
         hasContent ? "is-filled" : "is-empty",
         isFocus ? "is-focus-year" : "",
       ]
@@ -486,4 +473,102 @@ export function alignElementAboveMobileKeyboard(
     top: targetTop,
     behavior: options?.reducedMotion ? "auto" : (options?.behavior ?? "smooth"),
   });
+}
+
+export interface MobileKeyboardAlignerOptions {
+  getScrollContainer: () => HTMLElement | null;
+  getTargetEl: () => HTMLElement | null;
+  isActive?: () => boolean;
+  reducedMotion?: () => boolean;
+  windowMs?: number;
+}
+
+export interface MobileKeyboardAligner {
+  alignNow: (behavior?: ScrollBehavior) => void;
+  schedule: () => void;
+  cancel: () => void;
+  handleTouchMove: () => void;
+  destroy: () => void;
+}
+
+export function createMobileKeyboardAligner(
+  options: MobileKeyboardAlignerOptions
+): MobileKeyboardAligner {
+  let timers: number[] = [];
+  let alignWindowUntil = 0;
+  let lastViewportHeight = window.visualViewport?.height ?? window.innerHeight;
+  let destroyed = false;
+  const windowMs = options.windowMs ?? 1000;
+
+  const isEnabled = () =>
+    !destroyed && Platform.isMobile && (options.isActive ? options.isActive() : true);
+
+  const cancel = () => {
+    for (const timerId of timers) {
+      window.clearTimeout(timerId);
+    }
+    timers = [];
+    alignWindowUntil = 0;
+  };
+
+  const alignNow = (behavior: ScrollBehavior = "smooth") => {
+    if (!isEnabled()) return;
+    const scrollContainer = options.getScrollContainer();
+    const targetEl = options.getTargetEl();
+    if (!scrollContainer || !targetEl) return;
+    alignElementAboveMobileKeyboard(scrollContainer, targetEl, {
+      behavior,
+      reducedMotion: options.reducedMotion ? options.reducedMotion() : prefersReducedMotion(),
+    });
+  };
+
+  const schedule = () => {
+    if (!isEnabled()) return;
+    cancel();
+    alignWindowUntil = Date.now() + windowMs;
+    window.requestAnimationFrame(() => alignNow("smooth"));
+    for (const delayMs of [180, 340, 540]) {
+      const timerId = window.setTimeout(() => {
+        alignNow("smooth");
+      }, delayMs);
+      timers.push(timerId);
+    }
+  };
+
+  const onViewportResize = () => {
+    if (destroyed || !Platform.isMobile) return;
+    const currentHeight = window.visualViewport?.height ?? window.innerHeight;
+    if (
+      (options.isActive ? options.isActive() : true) &&
+      (Date.now() < alignWindowUntil || currentHeight < lastViewportHeight - 60)
+    ) {
+      alignNow("smooth");
+    }
+    lastViewportHeight = currentHeight;
+  };
+
+  const handleTouchMove = () => {
+    cancel();
+    alignWindowUntil = 0;
+  };
+
+  if (Platform.isMobile) {
+    window.addEventListener("resize", onViewportResize);
+    window.visualViewport?.addEventListener("resize", onViewportResize);
+  }
+
+  return {
+    alignNow,
+    schedule,
+    cancel,
+    handleTouchMove,
+    destroy: () => {
+      destroyed = true;
+      cancel();
+      if (Platform.isMobile) {
+        window.removeEventListener("resize", onViewportResize);
+        window.visualViewport?.removeEventListener("resize", onViewportResize);
+      }
+    },
+  };
 }

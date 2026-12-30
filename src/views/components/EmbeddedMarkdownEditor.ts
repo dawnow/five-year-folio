@@ -8,10 +8,29 @@ import {
   EditorSelection as ObsidianEditorSelection,
   HoverPopover,
   MarkdownFileInfo,
+  Notice,
   Platform,
   TFile,
   editorLivePreviewField,
 } from "obsidian";
+import { t } from "../../i18n";
+import {
+  extractImagesFromMarkdown,
+  isPathInsideFolder,
+} from "../../parser/imageUtils";
+import { openImageLightbox } from "./ImageLightbox";
+import {
+  ImageSaveOptions,
+  archiveExistingImageFile,
+  claimRecentlyCreatedImage,
+  collectDataTransferImages,
+  filterImageFiles,
+  getRecentlyCreatedImagePaths,
+  releaseArchivingImage,
+  resolveImageItems,
+  resolveImageRefFile,
+  saveImageFilesToVault,
+} from "./imageMedia";
 
 export interface EmbeddedSectionEditorOptions {
   app: App;
@@ -21,6 +40,12 @@ export interface EmbeddedSectionEditorOptions {
   placeholder: string;
   sourceMode?: boolean;
   minHeightPx?: number;
+  ensureFile?: () => Promise<TFile>;
+  disallowImages?: boolean;
+  imageSaveOptions?: ImageSaveOptions;
+  onImagesInserted?: (links: string[]) => void;
+  lightboxTitle?: string;
+  enableBackdropBlur?: boolean;
   onChange: (value: string, isComposing: boolean) => void;
   onCompositionEnd?: (value: string) => void;
   onFocus?: () => void;
@@ -341,6 +366,9 @@ export class EmbeddedSectionEditor {
   private pureCmView: EditorView | null = null;
   private fallbackTextarea: HTMLTextAreaElement | null = null;
   private activeEditorRestoreTimer: number | null = null;
+  private pickingFiles = false;
+  private pickerResetTimer: number | null = null;
+  private activeFileInput: HTMLInputElement | null = null;
   private hostTeardowns: Array<() => void> = [];
 
   constructor(options: EmbeddedSectionEditorOptions) {
@@ -372,6 +400,7 @@ export class EmbeddedSectionEditor {
     };
 
     this.bindHostActiveEditorSync();
+    this.bindMediaHandlers();
     this.mountEditor(options.value);
   }
 
@@ -405,6 +434,271 @@ export class EmbeddedSectionEditor {
     });
   }
 
+  private bindMediaHandlers(): void {
+    const onPaste = (evt: ClipboardEvent) => {
+      const imageFiles = collectDataTransferImages(evt.clipboardData);
+      if (imageFiles.length === 0) return;
+      evt.preventDefault();
+      evt.stopImmediatePropagation();
+      if (this.options.disallowImages) {
+        new Notice(t().noticeRightPageTextOnly);
+        return;
+      }
+      void this.insertImageFiles(imageFiles);
+    };
+
+    const onDragOver = (evt: DragEvent) => {
+      const types = evt.dataTransfer?.types;
+      if (types && Array.from(types).includes("Files")) {
+        evt.preventDefault();
+        if (!this.options.disallowImages) {
+          this.hostEl.addClass("is-drag-over");
+        }
+      }
+    };
+
+    const onDragLeave = (evt: DragEvent) => {
+      const related = evt.relatedTarget;
+      if (!related || !(related instanceof Node) || !this.hostEl.contains(related)) {
+        this.hostEl.removeClass("is-drag-over");
+      }
+    };
+
+    const onDrop = (evt: DragEvent) => {
+      this.hostEl.removeClass("is-drag-over");
+      const imageFiles = filterImageFiles(Array.from(evt.dataTransfer?.files ?? []));
+      if (imageFiles.length === 0) return;
+      evt.preventDefault();
+      evt.stopImmediatePropagation();
+      if (this.options.disallowImages) {
+        new Notice(t().noticeRightPageTextOnly);
+        return;
+      }
+      void this.insertImageFiles(imageFiles);
+    };
+
+    const onDblClick = (evt: MouseEvent) => {
+      const target = evt.target;
+      if (!(target instanceof HTMLImageElement) || target.hasClass("cm-widgetBuffer")) return;
+      const clickedSrc = target.currentSrc || target.src;
+      if (!clickedSrc) return;
+      evt.preventDefault();
+      evt.stopPropagation();
+
+      const sourcePath = this.options.file?.path ?? "";
+      const refs = extractImagesFromMarkdown(this.getValue());
+      const resolved = resolveImageItems(this.app, refs, sourcePath).filter(
+        (item): item is { ref: typeof item.ref; src: string; alt: string } => item.src !== null
+      );
+      if (resolved.length === 0) {
+        openImageLightbox({
+          images: [{ src: clickedSrc, alt: target.alt }],
+          initialIndex: 0,
+          title: this.options.lightboxTitle,
+          enableBackdropBlur: this.options.enableBackdropBlur,
+          onClose: () => {
+            if (!this.destroyed) {
+              this.focus(false);
+            }
+          },
+        });
+        return;
+      }
+
+      const matchIdx = resolved.findIndex(
+        (item) => item.src === clickedSrc || clickedSrc.endsWith(item.src)
+      );
+      const images = resolved.map((item) => ({ src: item.src, alt: item.alt }));
+      openImageLightbox({
+        images,
+        initialIndex: matchIdx >= 0 ? matchIdx : 0,
+        title: this.options.lightboxTitle,
+        enableBackdropBlur: this.options.enableBackdropBlur,
+        onClose: () => {
+          if (!this.destroyed) {
+            this.focus(false);
+          }
+        },
+      });
+    };
+
+    this.editorMountEl.addEventListener("paste", onPaste, true);
+    this.hostEl.addEventListener("dragover", onDragOver, false);
+    this.hostEl.addEventListener("dragleave", onDragLeave, false);
+    this.hostEl.addEventListener("drop", onDrop, true);
+    this.editorMountEl.addEventListener("dblclick", onDblClick, false);
+
+    this.hostTeardowns.push(() => {
+      this.editorMountEl.removeEventListener("paste", onPaste, true);
+      this.hostEl.removeEventListener("dragover", onDragOver, false);
+      this.hostEl.removeEventListener("dragleave", onDragLeave, false);
+      this.hostEl.removeEventListener("drop", onDrop, true);
+      this.editorMountEl.removeEventListener("dblclick", onDblClick, false);
+    });
+  }
+
+  private clearFilePicker(): void {
+    if (this.pickerResetTimer !== null) {
+      window.clearTimeout(this.pickerResetTimer);
+      this.pickerResetTimer = null;
+    }
+    if (this.activeFileInput) {
+      this.activeFileInput.remove();
+      this.activeFileInput = null;
+    }
+    this.pickingFiles = false;
+  }
+
+  isFilePickerOpen(): boolean {
+    return this.pickingFiles;
+  }
+
+  private insertMarkdownBlock(block: string): void {
+    const cm = this.nativeEditor?.cm ?? this.pureCmView;
+    if (cm) {
+      const sel = cm.state.selection.main;
+      const fromLine = cm.state.doc.lineAt(sel.from);
+      const toLine = cm.state.doc.lineAt(sel.to);
+      const before = cm.state.sliceDoc(fromLine.from, sel.from);
+      const after = cm.state.sliceDoc(sel.to, toLine.to);
+      const prefix = before.trim().length > 0 ? "\n" : "";
+      const suffix = after.trim().length > 0 ? "\n" : "";
+      const insertion = `${prefix}${block}${suffix}`;
+      const cursorPos = sel.from + insertion.length;
+      cm.dispatch({
+        changes: { from: sel.from, to: sel.to, insert: insertion },
+        selection: EditorSelection.cursor(cursorPos),
+      });
+      return;
+    }
+    if (this.fallbackTextarea) {
+      const ta = this.fallbackTextarea;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? start;
+      const lineStart = ta.value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+      const nextNl = ta.value.indexOf("\n", end);
+      const lineEnd = nextNl === -1 ? ta.value.length : nextNl;
+      const before = ta.value.slice(lineStart, start);
+      const after = ta.value.slice(end, lineEnd);
+      const prefix = before.trim().length > 0 ? "\n" : "";
+      const suffix = after.trim().length > 0 ? "\n" : "";
+      const insertion = `${prefix}${block}${suffix}`;
+      const nextVal = ta.value.slice(0, start) + insertion + ta.value.slice(end);
+      ta.value = nextVal;
+      const cursorPos = start + insertion.length;
+      ta.setSelectionRange(cursorPos, cursorPos);
+      this.syncPlaceholder(nextVal);
+      this.options.onChange(nextVal, false);
+    }
+  }
+
+  async insertImageFiles(files: File[]): Promise<void> {
+    if (this.options.disallowImages) {
+      new Notice(t().noticeRightPageTextOnly);
+      return;
+    }
+    const imageFiles = filterImageFiles(files);
+    if (imageFiles.length === 0 || this.destroyed) return;
+
+    let noteFile = this.options.file;
+    if (!noteFile && this.options.ensureFile) {
+      try {
+        noteFile = await this.options.ensureFile();
+      } catch (err) {
+        console.error("Five-Year Folio: failed to ensure day file for image insert:", err);
+        new Notice(t().noticeImageInsertFailed);
+        return;
+      }
+    }
+    if (this.destroyed) return;
+    if (!noteFile) {
+      new Notice(t().noticeImageInsertFailed);
+      return;
+    }
+    this.setFile(noteFile);
+
+    let links: string[] = [];
+    try {
+      links = await saveImageFilesToVault(
+        this.app,
+        imageFiles,
+        noteFile,
+        this.options.imageSaveOptions
+      );
+    } catch (err) {
+      console.error("Five-Year Folio: failed to save image attachment:", err);
+      new Notice(t().noticeImageInsertFailed);
+      return;
+    }
+    if (this.destroyed || links.length === 0) return;
+
+    if (this.options.onImagesInserted) {
+      this.options.onImagesInserted(links);
+    } else {
+      this.insertMarkdownBlock(links.join("\n"));
+    }
+    this.focus(false);
+  }
+
+  openImagePicker(): void {
+    if (this.options.disallowImages) {
+      new Notice(t().noticeRightPageTextOnly);
+      return;
+    }
+    if (this.destroyed) return;
+    this.clearFilePicker();
+    this.pickingFiles = true;
+
+    const input = activeDocument.body.createEl("input", {
+      cls: "fyc-hidden-file-input",
+      attr: {
+        type: "file",
+        accept: "image/*",
+        multiple: "true",
+      },
+    });
+    this.activeFileInput = input;
+
+    let handled = false;
+    const onWindowFocus = () => {
+      if (this.pickerResetTimer !== null) {
+        window.clearTimeout(this.pickerResetTimer);
+      }
+      this.pickerResetTimer = window.setTimeout(() => {
+        this.pickerResetTimer = null;
+        if (handled) return;
+        handled = true;
+        window.removeEventListener("focus", onWindowFocus);
+        this.clearFilePicker();
+        if (!this.destroyed) {
+          this.focus(false);
+        }
+      }, 300);
+    };
+
+    const finalize = (selected: File[]) => {
+      if (handled) return;
+      handled = true;
+      window.removeEventListener("focus", onWindowFocus);
+      this.clearFilePicker();
+      if (selected.length > 0) {
+        void this.insertImageFiles(selected);
+      } else if (!this.destroyed) {
+        this.focus(false);
+      }
+    };
+
+    input.addEventListener("change", () => {
+      finalize(Array.from(input.files ?? []));
+    });
+    input.addEventListener("cancel", () => {
+      finalize([]);
+    });
+    window.addEventListener("focus", onWindowFocus, { once: true });
+
+    input.click();
+  }
+
   setFile(file: TFile | null): void {
     this.options.file = file;
     (this.owner as { file: TFile | null }).file = file;
@@ -430,14 +724,142 @@ export class EmbeddedSectionEditor {
     this.placeholderEl.toggleClass("is-visible", !this.isComposing && text.length === 0);
   }
 
+  private replaceRawSnippetInEditor(targetRaw: string, replacement: string): void {
+    const cm = this.nativeEditor?.cm ?? this.pureCmView;
+    if (cm) {
+      const docText = cm.state.doc.toString();
+      const idx = docText.indexOf(targetRaw);
+      if (idx === -1) return;
+      let from = idx;
+      let to = idx + targetRaw.length;
+      if (replacement === "") {
+        const line = cm.state.doc.lineAt(from);
+        const endLine = cm.state.doc.lineAt(to);
+        if (line.number === endLine.number) {
+          const before = docText.slice(line.from, from);
+          const after = docText.slice(to, line.to);
+          if (before.trim() === "" && after.trim() === "") {
+            from = line.from;
+            to = line.to;
+            if (to < docText.length && docText[to] === "\n") {
+              to += 1;
+            } else if (from > 0 && docText[from - 1] === "\n") {
+              from -= 1;
+            }
+          }
+        }
+      }
+      cm.dispatch({
+        changes: { from, to, insert: replacement },
+      });
+      return;
+    }
+    if (this.fallbackTextarea) {
+      const ta = this.fallbackTextarea;
+      const idx = ta.value.indexOf(targetRaw);
+      if (idx === -1) return;
+      const nextVal = ta.value.slice(0, idx) + replacement + ta.value.slice(idx + targetRaw.length);
+      ta.value = nextVal;
+      this.syncPlaceholder(nextVal);
+      this.options.onChange(nextVal, false);
+    }
+  }
+
+  private async reconcileNativeInsertedImages(text: string): Promise<void> {
+    const saveOpts = this.options.imageSaveOptions;
+    if (!saveOpts || this.destroyed) return;
+    const refs = extractImagesFromMarkdown(text);
+    for (const ref of refs) {
+      if (ref.isExternal) continue;
+      const targetFile = resolveImageRefFile(this.app, ref, this.options.file?.path ?? "");
+      if (!targetFile || isPathInsideFolder(targetFile.path, saveOpts.imagesFolderPath)) {
+        continue;
+      }
+      if (!claimRecentlyCreatedImage(targetFile.path)) continue;
+      try {
+        let noteFile = this.options.file;
+        if (!noteFile && this.options.ensureFile) {
+          noteFile = await this.options.ensureFile();
+        }
+        if (!noteFile || this.destroyed) continue;
+        this.setFile(noteFile);
+
+        const archivedLink = await archiveExistingImageFile(
+          this.app,
+          targetFile,
+          noteFile,
+          saveOpts
+        );
+        if (this.destroyed) return;
+
+        if (this.options.onImagesInserted) {
+          this.replaceRawSnippetInEditor(ref.raw, "");
+          this.options.onImagesInserted([archivedLink]);
+        } else {
+          this.replaceRawSnippetInEditor(ref.raw, archivedLink);
+        }
+      } catch (err) {
+        console.error("Five-Year Folio: failed to archive native inserted image:", err);
+        new Notice(t().noticeImageInsertFailed);
+      } finally {
+        releaseArchivingImage(targetFile.path);
+      }
+    }
+  }
+
+  private async reconcileDisallowedNativeImages(text: string): Promise<void> {
+    if (!this.options.disallowImages || this.destroyed) return;
+    const refs = extractImagesFromMarkdown(text);
+    const currentFilePath = this.options.file?.path ?? "";
+    let notified = false;
+    for (const ref of refs) {
+      if (ref.isExternal) continue;
+      const targetFile = resolveImageRefFile(this.app, ref, currentFilePath);
+      if (!targetFile || !claimRecentlyCreatedImage(targetFile.path)) continue;
+      try {
+        if (this.destroyed) return;
+        this.replaceRawSnippetInEditor(ref.raw, "");
+        if (!notified) {
+          notified = true;
+          new Notice(t().noticeRightPageTextOnly);
+        }
+        const resolvedLinks = this.app.metadataCache.resolvedLinks;
+        let usedElsewhere = false;
+        for (const [notePath, targets] of Object.entries(resolvedLinks)) {
+          if (currentFilePath && notePath === currentFilePath) continue;
+          if (targets && targets[targetFile.path]) {
+            usedElsewhere = true;
+            break;
+          }
+        }
+        if (!usedElsewhere) {
+          try {
+            await this.app.fileManager.trashFile(targetFile);
+          } catch (err) {
+            console.warn("Five-Year Folio: failed to trash disallowed right-page image:", err);
+          }
+        }
+      } finally {
+        releaseArchivingImage(targetFile.path);
+      }
+    }
+  }
+
   private buildExtensions(): Extension[] {
-    return [
+    const exts: Extension[] = [
       EditorView.lineWrapping,
       EditorView.updateListener.of((update: ViewUpdate) => {
         if (update.docChanged && !this.suppressOnChange && !this.destroyed) {
           const text = update.state.doc.toString();
           this.syncPlaceholder(text);
           this.options.onChange(text, this.isComposing);
+          if (getRecentlyCreatedImagePaths().length > 0) {
+            if (this.options.disallowImages) {
+              void this.reconcileDisallowedNativeImages(text);
+            } else if (this.options.imageSaveOptions) {
+              void this.reconcileNativeInsertedImages(text);
+            }
+          }
         }
       }),
       EditorView.domEventHandlers({
@@ -483,6 +905,7 @@ export class EmbeddedSectionEditor {
         ])
       ),
     ];
+    return exts;
   }
 
   private mountEditor(initialValue: string): void {
@@ -840,6 +1263,7 @@ export class EmbeddedSectionEditor {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.clearFilePicker();
     if (this.activeEditorRestoreTimer !== null) {
       window.clearTimeout(this.activeEditorRestoreTimer);
       this.activeEditorRestoreTimer = null;

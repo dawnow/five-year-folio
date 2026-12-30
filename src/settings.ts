@@ -40,7 +40,6 @@ export const DEFAULT_SETTINGS: FiveYearSettings = {
   yearFilter: "all",
   largeCellDensity: "focused",
   editorMode: "live-preview",
-  heatmapThresholds: [40, 120, 260],
   yearColors: getDefaultYearColors(5),
   peekBackdropBlur: true,
   showCardCharCount: true,

@@ -28,7 +28,7 @@ Click any cell in the Large Month Grid to open a spring-animated Arc-Peek modal 
 ![Arc-Peek Modal and Free Right Page](./assets/desktop-peek-right-page.jpg)
 
 ### Compact Split Board (Desktop)
-Clean neutral month calendar with glowing neon year dots and a 5-year color legend paired side-by-side with equal-height 5-year cards and a directional right-page toggle.
+Clean neutral month calendar with glowing neon year dots paired side-by-side with equal-height 5-year cards and a directional right-page toggle.
 
 ![Compact Split Board](./assets/desktop-compact.png)
 
@@ -52,8 +52,11 @@ On phones, the 5-year cards sit above the toolbar and compact month grid, with a
   - Left page displays all 5 years in clean neutral cards (click to edit, click blank space including the toolbar area to collapse, long previews fade smoothly). Right page unfolds in 3D as a title-free blank reflection sheet while keeping single- and dual-page left widths identical.
   - Crafted with stacked page edges, a year-colored hardcover rim, and a flat sewn center spine, plus `1Y | 5Y` switching and an optional **Open today's focus page** startup mode (automatically falling back to the normal board on mobile).
 - **Hobonichi-Style Free Right Page**
-  - Flip from Compact view or Large Peek into a distraction-free blank reflection page stored natively below a `---` divider in the same daily Markdown note.
+  - Flip from Compact view or Large Peek into a distraction-free, **text-only** blank reflection page stored natively below a `---` divider in the same daily Markdown note.
   - Directional open/close toggle icon (`panel-right-open` / `panel-right-close`) without extra box highlighting, smooth 3D page-turn animations (collapsing active edits first), zero word-count or status clutter, and automatic return to the left page when switching dates.
+- **Native Image Support & Auto-Archival**
+  - Attach images natively on left-page 5-year cards (Compact, Large Peek, and Focus Mode) with a bottom 1:1 edit tray, Polaroid preview stacks, and frosted-glass Lightbox.
+  - Images are automatically archived and renamed under `<Diary Folder>/images/YYYY-MM-DD-N.<ext>`, while keeping headers button-free and the Free Right Page strictly text-only. See [Image Support & Boundaries](#image-support--boundaries).
 - **Custom 15-Color Morandi Palette & Glowing Neon LED Dots**
   - Calendar cells stay clean and neutral with uniform glowing neon year dots (no distracting heatmap cell shading).
   - Expanded 15-tone Morandi palette tuned for both light and dark themes: assign a unique color per year (`2`–`10` years) via a single-row year bar and 5×3 swatch grid in settings — colors in use are locked to prevent duplicates, with one-click **Reset defaults**.
@@ -75,12 +78,35 @@ On phones, the 5-year cards sit above the toolbar and compact month grid, with a
 
 ---
 
+## Image Support & Boundaries
+
+Five-Year Folio stays **writing-first**: image attachments are supported quietly on daily year records without cluttering the interface.
+
+- **Supported Scope & Presentation**
+  - Supported on **left-page 5-year cards** across Compact view, Large Peek, and Focus Mode, as well as year sections in raw Markdown diary notes.
+  - **Edit mode**: Images appear in a 1:1 thumbnail tray beneath the text. Click any thumbnail to open the frosted-glass Lightbox without leaving edit mode; a dashed `+` tile appears at the end of the tray only when the card already contains at least one image.
+  - **Preview mode**: Text-and-image entries display a corner Polaroid stack; image-only entries display a centered fan strip. In the **Large Month Grid**, a minimalist image icon appears solely as a placeholder when a year has images and zero text characters.
+- **Functional Boundaries**
+  - **No dedicated upload buttons**: Header toolbars omit explicit "Add image" buttons to keep the writing canvas distraction-free.
+  - **Text-only Free Right Page**: The Free Right Page (below the `---` divider) is reserved for reflection in words. Pasting, dragging, or inserting new images there is blocked with a subtle notice (including newly added mobile toolbar images/drawings). Pre-existing historical images already present in raw Markdown are never modified or deleted.
+- **Upload Methods (Native to Obsidian)**
+  - **Desktop**: Paste directly from the clipboard (`⌘V` / `Ctrl+V`) or drag and drop image files into any year card or raw `.md` year section.
+  - **Mobile (iOS / Android)**: Use Obsidian's built-in mobile toolbar attachment button to insert photos or native iOS Markdown vector drawings (`.svg`).
+- **Archival, Naming & Safe Cleanup**
+  - **Unified storage**: Newly attached images (including `.svg` drawings) are automatically archived into `<Diary Folder>/images/` (default: `Journal 26-30/images/`).
+  - **Automatic renaming**: Files are renamed to `YYYY-MM-DD-N.<ext>` using the entry's date while preserving the original file extension. Sequence numbers increment monotonically (`max + 1`) per date so deleting earlier images never causes filename collisions or chronological disorder.
+  - **Safe deletion**: Removing an image from the edit tray moves the file to Obsidian's trash **only** if it resides inside `<Diary Folder>/images/` and is not referenced by any other year section, right page, or note in the vault.
+
+---
+
 ## Recommended Diary Structure
 
 Default settings match folders and files organized by month and day:
 
 ```text
 Journal 26-30/
+├── images/
+│   └── 2026-01-01-1.jpg
 ├── 01/
 │   ├── 01月01日.md
 │   └── ...

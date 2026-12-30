@@ -446,25 +446,6 @@
   background: var(--background-modifier-hover);
 }
 
-.fyc-btn-ghost {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
-}
-.fyc-btn-ghost:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.fyc-btn-primary {
-  border-color: var(--interactive-accent);
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-.fyc-btn-primary:hover {
-  background: var(--interactive-accent-hover);
-}
-
 .fyc-badge {
   display: inline-flex;
   align-items: center;
@@ -1027,18 +1008,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fyc-focus-year {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--fyc-slot-color);
-  font-variant-numeric: tabular-nums;
-}
-
-.fyc-focus-weekday {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
 .fyc-focus-actions {
   display: flex;
   align-items: center;
@@ -1390,32 +1359,6 @@
 
 .theme-dark .fyc-missing-pill:hover {
   filter: brightness(1.1);
-}
-
-.fyc-year-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.fyc-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-variant-numeric: tabular-nums;
-}
-
-.fyc-legend-item.is-focus {
-  color: var(--text-normal);
-  font-weight: 600;
-}
-
-.fyc-legend-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--fyc-slot-color);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--fyc-slot-color) 65%, transparent);
 }
 
 .fyc-leap-pill {
@@ -2070,23 +2013,6 @@
   font-family: var(--font-text);
 }
 
-.fyc-popover-editor-wrap {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  flex-shrink: 0;
-}
-
-.fyc-popover-editor-wrap .fyc-embedded-editor .cm-editor {
-  font-size: 0.92rem;
-  line-height: 1.72;
-}
-
-.fyc-popover-editor-wrap .fyc-editor-placeholder {
-  font-size: 0.86rem;
-  line-height: 1.6;
-}
-
 .fyc-embedded-editor .fyc-fallback-textarea,
 .fyc-embedded-editor .fyc-fallback-textarea:hover,
 .fyc-embedded-editor .fyc-fallback-textarea:focus,
@@ -2581,59 +2507,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.fyc-popover .fyc-popover-textarea,
-.fyc-popover .fyc-popover-textarea:hover,
-.fyc-popover .fyc-popover-textarea:focus,
-.fyc-popover .fyc-popover-textarea:active {
-  width: 100%;
-  min-height: 220px;
-  flex-shrink: 0;
-  resize: none;
-  font-family: var(--font-text);
-  font-size: 0.9rem;
-  line-height: 1.7;
-  padding: 4px 0 0;
-  margin: 0;
-  border-radius: 0;
-  border: none;
-  outline: none;
-  box-shadow: none;
-  background: transparent;
-  color: var(--text-normal);
-}
-
-.fyc-popover .fyc-popover-textarea::placeholder {
-  color: var(--text-faint);
-  opacity: 0.85;
-}
-
-.fyc-popover-preview {
-  flex-shrink: 0;
-  height: auto;
-  min-height: 110px;
-  padding: 12px 14px;
-  border-radius: var(--radius-s, 6px);
-  background: var(--background-secondary);
-  font-family: var(--font-text);
-  font-size: 0.88rem;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.fyc-popover-preview > :first-child {
-  margin-top: 0;
-}
-
-.fyc-popover-preview > :last-child {
-  margin-bottom: 0;
-}
-
-.fyc-empty-hint {
-  font-family: var(--font-interface);
-  font-size: 0.78rem;
-  color: var(--text-faint);
 }
 
 /* Mobile touch-target & iOS WKWebView safety */
@@ -3205,4 +3078,678 @@
   background: var(--background-modifier-hover);
   color: var(--text-muted);
   flex-shrink: 0;
+}
+
+/* =========================================================
+   Images: Insert Controls, Polaroid Stack, Collage, Lightbox
+   ========================================================= */
+
+.fyc-hidden-file-input {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fyc-embedded-editor.is-drag-over {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--interactive-accent) 68%, transparent);
+  background: color-mix(in srgb, var(--interactive-accent) 6%, transparent);
+}
+
+.fyc-year-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Style B: Stacked Polaroid corner preview */
+.fyc-card-preview-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+.fyc-card-preview-row.is-media-only {
+  align-items: center;
+}
+
+.fyc-card-preview-main {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.fyc-focus-cards-list:not(.is-single-focus)
+  .fyc-year-card:not(.is-editing)
+  .fyc-year-card-body.has-media-preview.is-preview-truncated::after,
+.fyc-workspace.is-compact-split
+  .fyc-cards-panel:not(.is-single-focus)
+  .fyc-year-card:not(.is-editing)
+  .fyc-year-card-body.has-media-preview.is-preview-truncated::after {
+  right: 84px;
+}
+
+.fyc-polaroid-stack {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  margin: 1px 4px 2px 0;
+  box-shadow: none;
+}
+
+.fyc-polaroid-stack:hover {
+  background: transparent;
+}
+
+.fyc-polaroid-stack.is-stacked {
+  width: 66px;
+  height: 60px;
+}
+
+.fyc-polaroid-card,
+.fyc-polaroid-fan-item {
+  box-sizing: border-box;
+  padding: 3px 3px 7px;
+  border-radius: 5px;
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.09),
+    0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+.fyc-polaroid-card {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 56px;
+}
+
+.fyc-polaroid-card.is-front {
+  z-index: 3;
+  transform: rotate(-1.8deg);
+}
+
+.fyc-polaroid-card.is-back-1 {
+  z-index: 2;
+  transform: translate3d(5px, 2px, 0) rotate(3.6deg);
+  opacity: 0.94;
+}
+
+.fyc-polaroid-card.is-back-2 {
+  z-index: 1;
+  transform: translate3d(9px, 4px, 0) rotate(7.2deg);
+  opacity: 0.84;
+}
+
+.fyc-polaroid-stack:hover .fyc-polaroid-card.is-front {
+  transform: translate3d(-2px, -2px, 0) rotate(-3.5deg) scale(1.04);
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.14),
+    0 2px 4px rgba(0, 0, 0, 0.07);
+}
+
+.fyc-polaroid-stack.is-stacked:hover .fyc-polaroid-card.is-back-1 {
+  transform: translate3d(8px, 0, 0) rotate(6.5deg);
+}
+
+.fyc-polaroid-stack.is-stacked:hover .fyc-polaroid-card.is-back-2 {
+  transform: translate3d(13px, 2px, 0) rotate(10.5deg);
+}
+
+.fyc-polaroid-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.fyc-polaroid-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: var(--background-modifier-hover);
+  color: var(--text-faint);
+}
+
+.fyc-polaroid-fallback svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fyc-polaroid-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  z-index: 4;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.72);
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.fyc-polaroid-fan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.fyc-polaroid-fan-item {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.fyc-polaroid-fan-item:hover {
+  background: var(--background-primary);
+  transform: translate3d(0, -2px, 0) rotate(0deg) scale(1.05);
+  z-index: 3;
+}
+
+.fyc-polaroid-fan-item.is-tilt-0 {
+  transform: rotate(-1.8deg);
+}
+
+.fyc-polaroid-fan-item.is-tilt-1 {
+  transform: rotate(1.5deg);
+}
+
+.fyc-polaroid-fan-item.is-tilt-2 {
+  transform: rotate(-1.2deg);
+}
+
+.fyc-polaroid-more {
+  position: absolute;
+  inset: 3px 3px 7px;
+  border-radius: 2px;
+  background: rgba(24, 24, 27, 0.56);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.theme-dark .fyc-polaroid-card,
+.theme-dark .fyc-polaroid-fan-item {
+  background: color-mix(in srgb, var(--background-secondary) 82%, #ffffff 6%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36);
+}
+
+.theme-dark .fyc-polaroid-fan-item:hover {
+  background: color-mix(in srgb, var(--background-secondary) 82%, #ffffff 6%);
+}
+
+/* Compact sibling scale when another card is editing */
+.fyc-popover-accordion-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-stack,
+.fyc-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-stack,
+.fyc-focus-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-stack {
+  width: 34px;
+  height: 34px;
+  margin: 0 2px 0 0;
+}
+
+.fyc-popover-accordion-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-stack.is-stacked,
+.fyc-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-stack.is-stacked,
+.fyc-focus-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-stack.is-stacked {
+  width: 40px;
+  height: 34px;
+}
+
+.fyc-popover-accordion-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-card,
+.fyc-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-card,
+.fyc-focus-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-card,
+.fyc-popover-accordion-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-fan-item,
+.fyc-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-fan-item,
+.fyc-focus-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-fan-item {
+  width: 32px;
+  height: 32px;
+  padding: 2px 2px 4px;
+}
+
+.fyc-popover-accordion-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-badge,
+.fyc-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-badge,
+.fyc-focus-cards-list.has-editing-card .fyc-year-card:not(.is-editing) .fyc-polaroid-badge {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 0.56rem;
+}
+
+.is-mobile .fyc-polaroid-stack {
+  width: 48px;
+  height: 48px;
+}
+
+.is-mobile .fyc-polaroid-stack.is-stacked {
+  width: 54px;
+  height: 50px;
+}
+
+.is-mobile .fyc-polaroid-card,
+.is-mobile .fyc-polaroid-fan-item {
+  width: 46px;
+  height: 46px;
+}
+
+/* Large grid minimalist image indicator */
+.fyc-large-entry-text.is-empty-text {
+  display: none;
+}
+
+.fyc-large-entry-media {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  margin-left: auto;
+}
+
+.fyc-large-entry-media.is-solo {
+  margin-left: 0;
+}
+
+.fyc-large-entry-media-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fyc-large-entry-media-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.fyc-large-entry-media-count {
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Embedded editor image limits */
+.fyc-embedded-editor .cm-line .internal-embed.image-embed {
+  display: block;
+  margin: 6px 0;
+}
+
+.fyc-embedded-editor .cm-line img:not(.cm-widgetBuffer) {
+  max-height: 200px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 6px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+/* Frosted Glass Lightbox */
+.fyc-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--layer-modal, 100) + 40);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 14px;
+}
+
+.fyc-lightbox-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(12, 13, 18, 0.72);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+.fyc-lightbox-backdrop.is-no-blur .fyc-lightbox-veil {
+  background: rgba(12, 13, 18, 0.9);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.fyc-lightbox-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(24, 24, 28, 0.6);
+  color: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: none;
+}
+
+.fyc-lightbox-close:hover {
+  background: rgba(45, 45, 52, 0.85);
+}
+
+.fyc-lightbox-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.fyc-lightbox-img {
+  max-width: min(92vw, 1120px);
+  max-height: 78vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  cursor: zoom-in;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fyc-lightbox-img.is-zoomed {
+  transform: scale(1.75);
+  cursor: zoom-out;
+}
+
+/* Edit-mode bottom 1:1 thumbnail tray */
+.fyc-edit-media-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+}
+
+.fyc-edit-media-tray.is-empty {
+  display: none;
+}
+
+.fyc-edit-media-tray.is-drag-over {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--interactive-accent) 68%, transparent);
+  background: color-mix(in srgb, var(--interactive-accent) 6%, transparent);
+}
+
+.fyc-edit-media-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+}
+
+.fyc-edit-media-thumb-btn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
+  background: var(--background-secondary);
+  cursor: zoom-in;
+  box-shadow: none;
+  display: block;
+}
+
+.fyc-edit-media-thumb-btn:hover {
+  background: var(--background-secondary);
+  border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
+}
+
+.fyc-edit-media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fyc-polaroid-img.is-vector-svg,
+.fyc-edit-media-img.is-vector-svg,
+.fyc-lightbox-img.is-vector-svg {
+  background: #faf9f6;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.fyc-lightbox-img.is-vector-svg {
+  padding: 12px;
+}
+
+.fyc-edit-media-remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.78);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease, background 140ms ease;
+  box-shadow: none;
+}
+
+.fyc-edit-media-remove svg {
+  width: 11px;
+  height: 11px;
+}
+
+.fyc-edit-media-thumb:hover .fyc-edit-media-remove,
+.fyc-edit-media-thumb:focus-within .fyc-edit-media-remove,
+.is-mobile .fyc-edit-media-remove {
+  opacity: 1;
+}
+
+.fyc-edit-media-remove:hover {
+  background: rgba(220, 38, 38, 0.9);
+}
+
+.fyc-edit-media-add {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 7px;
+  border: 1.5px dashed color-mix(in srgb, var(--background-modifier-border) 95%, transparent);
+  background: transparent;
+  color: var(--text-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.fyc-edit-media-add:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.fyc-edit-media-add svg {
+  width: 18px;
+  height: 18px;
+}
+
+.is-mobile .fyc-edit-media-thumb,
+.is-mobile .fyc-edit-media-add {
+  width: 56px;
+  height: 56px;
+}
+
+.fyc-lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(24, 24, 28, 0.56);
+  color: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: none;
+}
+
+.fyc-lightbox-nav:hover {
+  background: rgba(45, 45, 52, 0.85);
+}
+
+.fyc-lightbox-nav.is-prev {
+  left: 8px;
+}
+
+.fyc-lightbox-nav.is-next {
+  right: 8px;
+}
+
+.fyc-lightbox-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 92vw;
+}
+
+.fyc-lightbox-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(24, 24, 28, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.fyc-lightbox-counter {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.fyc-lightbox-thumbs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fyc-lightbox-thumb {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: rgba(24, 24, 28, 0.5);
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease;
+  box-shadow: none;
+}
+
+.fyc-lightbox-thumb:hover {
+  opacity: 0.9;
+  background: rgba(24, 24, 28, 0.5);
+}
+
+.fyc-lightbox-thumb.is-active {
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.92);
+  transform: scale(1.06);
+}
+
+.fyc-lightbox-thumb-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyc-polaroid-card,
+  .fyc-polaroid-fan-item,
+  .fyc-lightbox-thumb,
+  .fyc-lightbox-img,
+  .fyc-edit-media-remove,
+  .fyc-edit-media-add {
+    transition: none;
+  }
 }

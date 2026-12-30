@@ -22,7 +22,6 @@ export interface CompactMonthGridOptions {
   focusYear: number;
   configuredYears: number[];
   weekStartsOn: 0 | 1;
-  heatmapThresholds: [number, number, number];
   onSelectDate: (date: CalendarDate) => void;
   onOpenNote: (month: number, day: number) => void;
 }
@@ -39,7 +38,6 @@ export function renderCompactMonthGrid(
     focusYear,
     configuredYears,
     weekStartsOn,
-    heatmapThresholds,
   } = opts;
   const strings = t();
 
@@ -65,7 +63,10 @@ export function renderCompactMonthGrid(
     const focusChars = focusSection?.hasContent ? focusSection.charCount : 0;
 
     const isMissing =
-      cell.isCurrentMonth && viewYear === focusYear && isDateBefore(cell, today) && focusChars === 0;
+      cell.isCurrentMonth &&
+      viewYear === focusYear &&
+      isDateBefore(cell, today) &&
+      !focusSection?.hasContent;
     const isFuture = cell.isCurrentMonth && isDateAfter(cell, today);
 
     const monthDayLabel = formatMonthDay(cell.month, cell.day);
@@ -98,7 +99,7 @@ export function renderCompactMonthGrid(
     });
 
     cellEl.createSpan({ cls: "fyc-compact-day-num", text: String(cell.day) });
-    renderYearDotsRow(cellEl, entry, configuredYears, focusYear, heatmapThresholds, "sm");
+    renderYearDotsRow(cellEl, entry, configuredYears, focusYear, "sm");
 
     cellEl.addEventListener("click", () => {
       opts.onSelectDate({ year: cell.year, month: cell.month, day: cell.day });
@@ -109,7 +110,7 @@ export function renderCompactMonthGrid(
     });
   }
 
-  // Footer: focus year stats + missing pill + year color legend + leap day pill
+  // Footer: focus year stats + missing pill + leap day pill
   const footer = wrapper.createDiv({ cls: "fyc-compact-footer" });
 
   const daysInMonth = getDaysInMonth(viewYear, viewMonth);
@@ -148,16 +149,6 @@ export function renderCompactMonthGrid(
         }
       });
     }
-  }
-
-  const legend = footer.createDiv({ cls: "fyc-year-legend" });
-  for (const year of configuredYears) {
-    const slot = getYearSlotIndex(year, configuredYears);
-    const item = legend.createSpan({
-      cls: `fyc-legend-item fyc-year-slot-${slot} ${year === focusYear ? "is-focus" : ""}`,
-    });
-    item.createSpan({ cls: "fyc-legend-dot" });
-    item.createSpan({ text: String(year).slice(-2) });
   }
 
   if (viewMonth === 2 && !isLeapYear(viewYear)) {
