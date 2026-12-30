@@ -494,6 +494,7 @@ export class EmbeddedSectionEditor {
         openImageLightbox({
           images: [{ src: clickedSrc, alt: target.alt }],
           initialIndex: 0,
+          getOriginEl: () => target,
           title: this.options.lightboxTitle,
           enableBackdropBlur: this.options.enableBackdropBlur,
           onClose: () => {
@@ -509,9 +510,23 @@ export class EmbeddedSectionEditor {
         (item) => item.src === clickedSrc || clickedSrc.endsWith(item.src)
       );
       const images = resolved.map((item) => ({ src: item.src, alt: item.alt }));
+      const startIdx = matchIdx >= 0 ? matchIdx : 0;
+      const findOriginEl = (i: number): HTMLElement | null => {
+        if (i === startIdx) return target;
+        const wanted = images[i]?.src;
+        if (!wanted) return null;
+        const candidates = Array.from(this.editorMountEl.querySelectorAll("img"));
+        return (
+          candidates.find((img) => {
+            const src = img.currentSrc || img.src;
+            return src === wanted || src.endsWith(wanted);
+          }) ?? null
+        );
+      };
       openImageLightbox({
         images,
-        initialIndex: matchIdx >= 0 ? matchIdx : 0,
+        initialIndex: startIdx,
+        getOriginEl: findOriginEl,
         title: this.options.lightboxTitle,
         enableBackdropBlur: this.options.enableBackdropBlur,
         onClose: () => {

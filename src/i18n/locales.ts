@@ -92,8 +92,6 @@ export interface Strings {
   imageCountTitle: (count: number) => string;
   imageCountShort: (count: number) => string;
   viewImagesTitle: (count: number) => string;
-  lightboxPrevTitle: string;
-  lightboxNextTitle: string;
   noticeImageInsertFailed: string;
   noticeRightPageTextOnly: string;
 
@@ -277,8 +275,6 @@ export const zhCN: Strings = {
   imageCountTitle: (count) => `${count} 张图片`,
   imageCountShort: (count) => `${count} 图`,
   viewImagesTitle: (count) => `查看大图（${count} 张）`,
-  lightboxPrevTitle: "上一张",
-  lightboxNextTitle: "下一张",
   noticeImageInsertFailed: "插入图片失败，请稍后重试",
   noticeRightPageTextOnly: "自由右页仅用于文字书写",
 
@@ -483,8 +479,6 @@ export const zhTW: Strings = {
   imageCountTitle: (count) => `${count} 張圖片`,
   imageCountShort: (count) => `${count} 圖`,
   viewImagesTitle: (count) => `檢視大圖（${count} 張）`,
-  lightboxPrevTitle: "上一張",
-  lightboxNextTitle: "下一張",
   noticeImageInsertFailed: "插入圖片失敗，請稍後重試",
   noticeRightPageTextOnly: "自由右頁僅用於文字書寫",
 
@@ -690,8 +684,6 @@ export const en: Strings = {
   imageCountTitle: (count) => (count === 1 ? "1 image" : `${count} images`),
   imageCountShort: (count) => (count === 1 ? "1 photo" : `${count} photos`),
   viewImagesTitle: (count) => (count === 1 ? "View image" : `View ${count} images`),
-  lightboxPrevTitle: "Previous image",
-  lightboxNextTitle: "Next image",
   noticeImageInsertFailed: "Failed to insert image. Please try again.",
   noticeRightPageTextOnly: "The free right page is for writing only",
 
@@ -898,8 +890,6 @@ export const ja: Strings = {
   imageCountTitle: (count) => `${count} 枚の画像`,
   imageCountShort: (count) => `${count} 枚`,
   viewImagesTitle: (count) => `画像を見る（${count} 枚）`,
-  lightboxPrevTitle: "前の画像",
-  lightboxNextTitle: "次の画像",
   noticeImageInsertFailed: "画像の挿入に失敗しました。もう一度お試しください。",
   noticeRightPageTextOnly: "自由右ページは文章の記録専用です",
 

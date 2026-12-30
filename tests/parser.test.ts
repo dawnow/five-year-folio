@@ -485,8 +485,6 @@ function runTests(): void {
     assert.ok(Boolean(locStrings.imageCountTitle(2).trim()));
     assert.ok(Boolean(locStrings.imageCountShort(2).trim()));
     assert.ok(Boolean(locStrings.viewImagesTitle(2).trim()));
-    assert.ok(Boolean(locStrings.lightboxPrevTitle.trim()));
-    assert.ok(Boolean(locStrings.lightboxNextTitle.trim()));
     assert.ok(Boolean(locStrings.noticeImageInsertFailed.trim()));
     assert.ok(Boolean(locStrings.noticeRightPageTextOnly.trim()));
   }

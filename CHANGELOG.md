@@ -8,6 +8,16 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.6.1] - 2026-12-30
+
+#### Changed
+- **Swipe-first image viewer**: Removed the prev/next arrow buttons that covered images on narrow screens; swipe (or drag, trackpad-swipe, ← → keys, bottom thumbnails) to switch images with finger-following motion and rubber-band edges instead of looping.
+- **Smoother open, close & switch animations**: Images now zoom out from and back into the thumbnail you tapped, slide smoothly between photos, and can be dismissed on mobile by swiping down.
+
+#### Fixed
+- **Close button no longer overlaps the iOS status bar** in the image viewer.
+- **Improved paste & drag-and-drop plugin compatibility**: Refined image paste and drop event handling in diary notes to better respect Obsidian plugin review guidelines and avoid conflicts with other editor plugins.
+
 ### [0.6.0] - 2026-12-30
 
 #### Added
@@ -148,6 +158,16 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.6.1] - 2026-12-30
+
+#### 优化（Changed）
+- **图片预览改为滑动切换**：移除窄屏下会遮挡图片的左右切换按钮，改为跟手滑动切换（桌面端支持拖拽、触控板轻扫、← → 键与底部缩略图），首尾不再循环并带有橡皮筋阻力。
+- **打开、关闭与切换动效打磨**：图片从所点缩略图处放大展开、关闭时缩回原位，切换时平滑滑动；移动端支持下滑关闭。
+
+#### 修复（Fixed）
+- **图片预览的关闭按钮不再压住 iOS 状态栏**。
+- **提升图片粘贴与拖拽的插件兼容性**：规范日记编辑器中粘贴与拖拽图片时的事件处理逻辑，满足 Obsidian 官方审核建议并避免与其他编辑器插件产生冲突。
 
 ### [0.6.0] - 2026-12-30
 

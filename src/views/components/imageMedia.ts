@@ -532,6 +532,7 @@ export function createEditMediaTray(options: EditMediaTrayOptions): EditMediaTra
     });
 
     const lightboxImages: LightboxImageItem[] = [];
+    const lightboxOriginEls: HTMLElement[] = [];
     const itemToLightboxIdx = new Map<number, number>();
     resolvedItems.forEach((item, idx) => {
       if (item.src) {
@@ -554,6 +555,9 @@ export function createEditMediaTray(options: EditMediaTrayOptions): EditMediaTra
           "aria-label": strings.viewImagesTitle(resolvedItems.length),
         },
       });
+
+      const lightboxIdx = itemToLightboxIdx.get(idx);
+      if (lightboxIdx !== undefined) lightboxOriginEls[lightboxIdx] = thumbBtn;
 
       const renderFallback = () => {
         thumbBtn.empty();
@@ -595,6 +599,7 @@ export function createEditMediaTray(options: EditMediaTrayOptions): EditMediaTra
           title: options.lightboxTitle,
           enableBackdropBlur: options.enableBackdropBlur,
           onClose: options.onLightboxClose,
+          getOriginEl: (i) => lightboxOriginEls[i] ?? null,
         });
       });
 
@@ -758,6 +763,12 @@ export function renderPolaroidStack(
     }
   });
 
+  const lightboxOriginEls: HTMLElement[] = [];
+  const registerOrigin = (itemIdx: number, el: HTMLElement) => {
+    const lightboxIdx = itemToLightboxIndex.get(itemIdx);
+    if (lightboxIdx !== undefined) lightboxOriginEls[lightboxIdx] = el;
+  };
+
   const openAt = (idx: number) => {
     if (lightboxImages.length === 0) return;
     const initialIndex = itemToLightboxIndex.get(idx) ?? 0;
@@ -766,6 +777,7 @@ export function renderPolaroidStack(
       initialIndex,
       title: options.lightboxTitle,
       enableBackdropBlur: options.enableBackdropBlur,
+      getOriginEl: (i) => lightboxOriginEls[i] ?? null,
     });
   };
 
@@ -782,6 +794,7 @@ export function renderPolaroidStack(
         },
       });
       fillPolaroidFrame(btn, items[idx]);
+      registerOrigin(idx, btn);
       if (idx === 2 && items.length > 3) {
         btn.createSpan({
           cls: "fyc-polaroid-more",
@@ -817,6 +830,7 @@ export function renderPolaroidStack(
   }
   const front = stackBtn.createSpan({ cls: "fyc-polaroid-card is-front" });
   fillPolaroidFrame(front, items[0]);
+  registerOrigin(0, front);
 
   if (items.length >= 2) {
     stackBtn.createSpan({

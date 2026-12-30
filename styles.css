@@ -3430,14 +3430,25 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
   gap: 14px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.fyc-lightbox-backdrop.is-entering > * {
+  opacity: 0;
+}
+
+.fyc-lightbox-backdrop.is-closing {
+  pointer-events: none;
 }
 
 .fyc-lightbox-veil {
   position: absolute;
   inset: 0;
   z-index: 0;
+  opacity: calc(1 - var(--fyc-lb-fade, 0) * 0.9);
   background: rgba(12, 13, 18, 0.72);
   backdrop-filter: blur(14px) saturate(120%);
   -webkit-backdrop-filter: blur(14px) saturate(120%);
@@ -3451,8 +3462,9 @@
 
 .fyc-lightbox-close {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  opacity: calc(1 - var(--fyc-lb-fade, 0) * 1.8);
   z-index: 3;
   width: 38px;
   height: 38px;
@@ -3477,18 +3489,63 @@
 .fyc-lightbox-stage {
   position: relative;
   z-index: 1;
-  width: 100%;
+  width: calc(100% + 48px);
+  margin: 0 -24px;
   flex: 1 1 auto;
   min-height: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fyc-lightbox-track {
+  display: flex;
+  height: 100%;
+  transform: translate3d(calc(var(--fyc-lb-offset, 0px) - var(--fyc-lb-index, 0) * 100%), 0, 0);
+  will-change: transform;
+}
+
+.fyc-lightbox-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+}
+
+.fyc-lightbox-slide.is-current {
+  transform: translate3d(0, var(--fyc-lb-dy, 0px), 0) scale(var(--fyc-lb-scale, 1));
+}
+
+.fyc-lightbox-backdrop.is-dragging .fyc-lightbox-stage {
+  cursor: grabbing;
+}
+
+.fyc-lightbox-backdrop.is-settling .fyc-lightbox-track,
+.fyc-lightbox-backdrop.is-settling .fyc-lightbox-slide {
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.fyc-lightbox-backdrop.is-settling .fyc-lightbox-veil,
+.fyc-lightbox-backdrop.is-settling .fyc-lightbox-close,
+.fyc-lightbox-backdrop.is-settling .fyc-lightbox-footer {
+  transition: opacity 260ms ease-out;
+}
+
+.fyc-lightbox-backdrop.is-dragging .fyc-lightbox-img,
+.fyc-lightbox-backdrop.is-closing .fyc-lightbox-img,
+.fyc-lightbox-backdrop.is-closing .fyc-lightbox-track,
+.fyc-lightbox-backdrop.is-closing .fyc-lightbox-slide {
+  transition: none;
 }
 
 .fyc-lightbox-img {
-  max-width: min(92vw, 1120px);
+  max-width: min(100%, 1120px);
   max-height: 78vh;
+  -webkit-user-drag: none;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -3641,42 +3698,10 @@
   height: 56px;
 }
 
-.fyc-lightbox-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 2;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(24, 24, 28, 0.56);
-  color: rgba(255, 255, 255, 0.92);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: none;
-}
-
-.fyc-lightbox-nav:hover {
-  background: rgba(45, 45, 52, 0.85);
-}
-
-.fyc-lightbox-nav.is-prev {
-  left: 8px;
-}
-
-.fyc-lightbox-nav.is-next {
-  right: 8px;
-}
-
 .fyc-lightbox-footer {
   position: relative;
   z-index: 2;
+  opacity: calc(1 - var(--fyc-lb-fade, 0) * 1.8);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3748,6 +3773,8 @@
   .fyc-polaroid-fan-item,
   .fyc-lightbox-thumb,
   .fyc-lightbox-img,
+  .fyc-lightbox-track,
+  .fyc-lightbox-slide,
   .fyc-edit-media-remove,
   .fyc-edit-media-add {
     transition: none;

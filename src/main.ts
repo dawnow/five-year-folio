@@ -326,24 +326,21 @@ export default class FiveYearCalendarPlugin extends Plugin {
 
   private registerDiaryImageHandlers(): void {
     const handleNativeImageUpload = (
-      evt: ClipboardEvent | DragEvent,
       editor: Editor,
       info: MarkdownFileInfo,
       data: DataTransfer | null
-    ) => {
-      if (evt.defaultPrevented) return;
+    ): boolean => {
       const file = info.file;
-      if (!file || !this.index.isFileInDiaryFolder(file.path)) return;
+      if (!file || !this.index.isFileInDiaryFolder(file.path)) return false;
       const imageFiles = collectDataTransferImages(data);
-      if (imageFiles.length === 0) return;
+      if (imageFiles.length === 0) return false;
 
       const docValue = editor.getValue();
       const cursor = editor.getCursor("from");
       if (isLineInRightPage(docValue, cursor.line, this.settings.headingLevel)) {
-        return;
+        return false;
       }
 
-      evt.preventDefault();
       const today = getToday();
       const md = parseMonthDayFromPath(
         file.path,
@@ -382,17 +379,24 @@ export default class FiveYearCalendarPlugin extends Plugin {
           new Notice(t().noticeImageInsertFailed);
         }
       })();
+      return true;
     };
 
     this.registerEvent(
       this.app.workspace.on("editor-paste", (evt, editor, info) => {
-        handleNativeImageUpload(evt, editor, info, evt.clipboardData);
+        if (evt.defaultPrevented) return;
+        if (handleNativeImageUpload(editor, info, evt.clipboardData)) {
+          evt.preventDefault();
+        }
       })
     );
 
     this.registerEvent(
       this.app.workspace.on("editor-drop", (evt, editor, info) => {
-        handleNativeImageUpload(evt, editor, info, evt.dataTransfer);
+        if (evt.defaultPrevented) return;
+        if (handleNativeImageUpload(editor, info, evt.dataTransfer)) {
+          evt.preventDefault();
+        }
       })
     );
 
