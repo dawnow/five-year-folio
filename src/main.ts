@@ -8,11 +8,18 @@ import {
   Plugin,
   TAbstractFile,
   TFile,
+  TFolder,
   WorkspaceLeaf,
+  normalizePath,
 } from "obsidian";
 import { detectSystemLocale, setActiveLocale, t } from "./i18n";
 import { FiveYearIndex } from "./index/FiveYearIndex";
-import { getToday, parseMonthDayFromPath } from "./parser/dateUtils";
+import {
+  LEGACY_DEFAULT_FOLDER_PATH,
+  LEGACY_DEFAULT_START_YEAR,
+  getToday,
+  parseMonthDayFromPath,
+} from "./parser/dateUtils";
 import {
   detectYearAtLine,
   extractImagesFromMarkdown,
@@ -21,7 +28,10 @@ import {
   isPathInsideFolder,
 } from "./parser/imageUtils";
 import { MAX_YEAR_SLOTS, resolveYearColors } from "./palette";
-import { DEFAULT_SETTINGS, FiveYearSettingTab } from "./settings";
+import {
+  FiveYearSettingTab,
+  createDefaultSettings,
+} from "./settings";
 import { FiveYearSettings } from "./types";
 import { FiveYearCalendarView, VIEW_TYPE_FIVE_YEAR_FOLIO } from "./views/CalendarView";
 import {
@@ -53,8 +63,9 @@ function getObsidianLanguageSafe(): string | null {
 }
 
 export default class FiveYearCalendarPlugin extends Plugin {
-  settings: FiveYearSettings = { ...DEFAULT_SETTINGS };
+  settings: FiveYearSettings = createDefaultSettings();
   index!: FiveYearIndex;
+  private hasPersistedSettings = false;
   private statusBarEl: HTMLElement | null = null;
   private rebuildTimer: number | null = null;
   private pendingFiles = new Set<TFile>();
@@ -74,7 +85,9 @@ export default class FiveYearCalendarPlugin extends Plugin {
     await this.loadSettings();
     this.applyLocale();
 
-    this.index = new FiveYearIndex(this.app, () => this.settings);
+    this.index = new FiveYearIndex(this.app, () => this.settings, () => {
+      void this.ensureSettingsPersisted();
+    });
 
     this.registerView(
       VIEW_TYPE_FIVE_YEAR_FOLIO,
@@ -169,6 +182,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     this.registerDiaryImageHandlers();
 
     this.app.workspace.onLayoutReady(async () => {
+      await this.reconcileLegacyDefaultFolder();
       await this.index.rebuild();
       this.registerVaultWatchers();
       this.syncViewsWithActiveFile(this.app.workspace.getActiveFile());
@@ -229,7 +243,9 @@ export default class FiveYearCalendarPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const loaded = (await this.loadData()) as Partial<FiveYearSettings> | null;
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
+    this.hasPersistedSettings =
+      loaded !== null && typeof loaded === "object" && Object.keys(loaded).length > 0;
+    this.settings = Object.assign({}, createDefaultSettings(), loaded ?? {});
     if (this.settings.yearFilter !== "focus" && this.settings.yearFilter !== "all") {
       this.settings.yearFilter = "all";
     }
@@ -262,6 +278,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     refreshViews?: boolean;
     refreshStatusBar?: boolean;
   }): Promise<void> {
+    this.hasPersistedSettings = true;
     await this.saveData(this.settings);
     if (options?.rebuildIndex) {
       this.scheduleRebuild();
@@ -270,6 +287,32 @@ export default class FiveYearCalendarPlugin extends Plugin {
     }
     if (options?.refreshStatusBar) {
       this.refreshStatusBar();
+    }
+  }
+
+  async ensureSettingsPersisted(): Promise<void> {
+    if (!this.hasPersistedSettings) {
+      await this.saveSettings();
+    }
+  }
+
+  private async reconcileLegacyDefaultFolder(): Promise<void> {
+    if (this.hasPersistedSettings) return;
+    const currentFolder = this.settings.folderPath.trim();
+    if (currentFolder) {
+      const currentAf = this.app.vault.getAbstractFileByPath(normalizePath(currentFolder));
+      if (currentAf) {
+        await this.ensureSettingsPersisted();
+        return;
+      }
+    }
+    if (currentFolder !== LEGACY_DEFAULT_FOLDER_PATH) {
+      const legacyFolder = this.app.vault.getAbstractFileByPath(LEGACY_DEFAULT_FOLDER_PATH);
+      if (legacyFolder instanceof TFolder) {
+        this.settings.startYear = LEGACY_DEFAULT_START_YEAR;
+        this.settings.folderPath = LEGACY_DEFAULT_FOLDER_PATH;
+        await this.saveSettings();
+      }
     }
   }
 
@@ -585,7 +628,7 @@ export default class FiveYearCalendarPlugin extends Plugin {
     }
   }
 
-  private syncAllOpenViews(): void {
+  syncAllOpenViews(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FIVE_YEAR_FOLIO)) {
       if (leaf.view instanceof FiveYearCalendarView) {
         leaf.view.syncSettingsFromPlugin();

@@ -14,8 +14,11 @@ import {
   resolveLocale,
 } from "../src/i18n";
 import {
+  buildDefaultFolderPath,
   buildExpectedFilePath,
   compareCalendarDates,
+  computeSyncedDefaultFolderPath,
+  formatTwoDigitYear,
   getDaysInMonth,
   getIsoWeekInfo,
   getMonthGridDays,
@@ -588,6 +591,80 @@ function runTests(): void {
   assert.equal(s2027?.previewText, "");
   assert.equal(parsedNote.rightPage.hasContent, true);
   assert.equal(parsedNote.rightPage.content, "右页随笔");
+
+  // Year-aware default folder naming, century rollover, and auto-sync
+  assert.equal(formatTwoDigitYear(2026), "26");
+  assert.equal(formatTwoDigitYear(2027), "27");
+  assert.equal(formatTwoDigitYear(2000), "00");
+  assert.equal(formatTwoDigitYear(2099), "99");
+  assert.equal(formatTwoDigitYear(2100), "00");
+
+  assert.equal(buildDefaultFolderPath(2027, 5), "Journal 27-31");
+  assert.equal(buildDefaultFolderPath(2026, 5), "Journal 26-30");
+  assert.equal(buildDefaultFolderPath(2027, 3), "Journal 27-29");
+  assert.equal(buildDefaultFolderPath(2098, 5), "Journal 98-02");
+
+  assert.equal(
+    computeSyncedDefaultFolderPath({
+      currentFolderPath: "Journal 27-31",
+      prevStartYear: 2027,
+      prevYearSpan: 5,
+      nextStartYear: 2028,
+      nextYearSpan: 5,
+      prevFolderExists: false,
+    }),
+    "Journal 28-32"
+  );
+  assert.equal(
+    computeSyncedDefaultFolderPath({
+      currentFolderPath: "Journal 27-31",
+      prevStartYear: 2027,
+      prevYearSpan: 5,
+      nextStartYear: 2027,
+      nextYearSpan: 3,
+      prevFolderExists: false,
+    }),
+    "Journal 27-29"
+  );
+  assert.equal(
+    computeSyncedDefaultFolderPath({
+      currentFolderPath: "Journal 27-31",
+      prevStartYear: 2027,
+      prevYearSpan: 5,
+      nextStartYear: 2028,
+      nextYearSpan: 5,
+      prevFolderExists: true,
+    }),
+    null
+  );
+  assert.equal(
+    computeSyncedDefaultFolderPath({
+      currentFolderPath: "My Diary",
+      prevStartYear: 2027,
+      prevYearSpan: 5,
+      nextStartYear: 2028,
+      nextYearSpan: 5,
+      prevFolderExists: false,
+    }),
+    null
+  );
+  assert.equal(
+    computeSyncedDefaultFolderPath({
+      currentFolderPath: "Journal 27-31",
+      prevStartYear: 2027,
+      prevYearSpan: 5,
+      nextStartYear: 2027,
+      nextYearSpan: 5,
+      prevFolderExists: false,
+    }),
+    null
+  );
+
+  for (const locStrings of [sCN, sTW, sEN, sJA]) {
+    assert.ok(locStrings.settingFolderDesc("Journal 27-31").includes("Journal 27-31"));
+    assert.ok(locStrings.settingStartYearDesc(2027).includes("2027"));
+    assert.ok(locStrings.settingHeadingLevelDesc(2027).includes("2027"));
+  }
 
   console.log("All five-year-folio unit tests passed!");
 }

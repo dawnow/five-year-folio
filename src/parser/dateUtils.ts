@@ -2,6 +2,10 @@ import { CalendarDate, GridDay, ParsedMonthDay } from "../types";
 
 const WEEKDAY_NAMES_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
 
+export const LEGACY_DEFAULT_START_YEAR = 2026;
+export const LEGACY_DEFAULT_FOLDER_PATH = "Journal 26-30";
+export const DEFAULT_YEAR_SPAN = 5;
+
 export function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }
@@ -324,4 +328,34 @@ export function getIsoWeekInfo(year: number, month: number, day: number): IsoWee
   const yearStart = new Date(Date.UTC(weekYear, 0, 1));
   const week = Math.ceil(((target.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
   return { weekYear, week };
+}
+
+export function formatTwoDigitYear(year: number): string {
+  return String(((Math.trunc(year) % 100) + 100) % 100).padStart(2, "0");
+}
+
+export function buildDefaultFolderPath(
+  startYear: number,
+  yearSpan = DEFAULT_YEAR_SPAN
+): string {
+  const safeStart = Number.isFinite(startYear) ? Math.trunc(startYear) : getToday().year;
+  const safeSpan = Math.min(Math.max(1, Math.trunc(yearSpan) || DEFAULT_YEAR_SPAN), 10);
+  const endYear = safeStart + safeSpan - 1;
+  return `Journal ${formatTwoDigitYear(safeStart)}-${formatTwoDigitYear(endYear)}`;
+}
+
+export function computeSyncedDefaultFolderPath(params: {
+  currentFolderPath: string;
+  prevStartYear: number;
+  prevYearSpan: number;
+  nextStartYear: number;
+  nextYearSpan: number;
+  prevFolderExists: boolean;
+}): string | null {
+  if (params.prevFolderExists) return null;
+  const trimmed = params.currentFolderPath.trim();
+  const expectedPrev = buildDefaultFolderPath(params.prevStartYear, params.prevYearSpan);
+  if (trimmed !== expectedPrev) return null;
+  const nextDefault = buildDefaultFolderPath(params.nextStartYear, params.nextYearSpan);
+  return nextDefault !== trimmed ? nextDefault : null;
 }

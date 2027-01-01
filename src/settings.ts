@@ -6,6 +6,7 @@ import {
   Setting,
   SettingDefinitionItem,
   TFolder,
+  normalizePath,
   requireApiVersion,
   setIcon,
 } from "obsidian";
@@ -19,6 +20,12 @@ import {
   resolveYearColors,
 } from "./palette";
 import {
+  DEFAULT_YEAR_SPAN,
+  buildDefaultFolderPath,
+  computeSyncedDefaultFolderPath,
+  getToday,
+} from "./parser/dateUtils";
+import {
   FiveYearSettings,
   LanguageSetting,
   LargeCellDensity,
@@ -29,30 +36,34 @@ import {
 import { InitDaysModal } from "./views/components/InitDaysModal";
 import type FiveYearCalendarPlugin from "./main";
 
-export const DEFAULT_SETTINGS: FiveYearSettings = {
-  folderPath: "Journal 26-30",
-  filePattern: "MM/MM月DD日",
-  startYear: 2026,
-  yearSpan: 5,
-  headingLevel: 2,
-  weekStartsOn: 1,
-  layoutMode: "auto",
-  yearFilter: "all",
-  largeCellDensity: "focused",
-  editorMode: "live-preview",
-  yearColors: getDefaultYearColors(5),
-  peekBackdropBlur: true,
-  showCardCharCount: true,
-  language: "auto",
-  syncWithActiveFile: true,
-  startupAction: "none",
-  showStatusBarItem: true,
-};
+export function createDefaultSettings(currentYear = getToday().year): FiveYearSettings {
+  return {
+    folderPath: buildDefaultFolderPath(currentYear, DEFAULT_YEAR_SPAN),
+    filePattern: "MM/MM月DD日",
+    startYear: currentYear,
+    yearSpan: DEFAULT_YEAR_SPAN,
+    headingLevel: 2,
+    weekStartsOn: 1,
+    layoutMode: "auto",
+    yearFilter: "all",
+    largeCellDensity: "focused",
+    editorMode: "live-preview",
+    yearColors: getDefaultYearColors(DEFAULT_YEAR_SPAN),
+    peekBackdropBlur: true,
+    showCardCharCount: true,
+    language: "auto",
+    syncWithActiveFile: true,
+    startupAction: "none",
+    showStatusBarItem: true,
+  };
+}
+
+export const DEFAULT_SETTINGS: FiveYearSettings = createDefaultSettings();
 
 export function getConfiguredYears(settings: FiveYearSettings): number[] {
   const years: number[] = [];
-  const start = Number.isFinite(settings.startYear) ? settings.startYear : 2026;
-  const span = Math.min(Math.max(1, settings.yearSpan || 5), 10);
+  const start = Number.isFinite(settings.startYear) ? settings.startYear : getToday().year;
+  const span = Math.min(Math.max(1, settings.yearSpan || DEFAULT_YEAR_SPAN), 10);
   for (let i = 0; i < span; i++) {
     years.push(start + i);
   }
@@ -166,49 +177,42 @@ export class FiveYearSettingTab extends PluginSettingTab {
     }
   }
 
+  private folderExistsInVault(folderPath: string): boolean {
+    const trimmed = folderPath.trim();
+    return Boolean(trimmed) && this.app.vault.getAbstractFileByPath(normalizePath(trimmed)) !== null;
+  }
+
+  private syncFolderIfAutoDefault(
+    prevStartYear: number,
+    prevYearSpan: number,
+    nextStartYear: number,
+    nextYearSpan: number
+  ): boolean {
+    const synced = computeSyncedDefaultFolderPath({
+      currentFolderPath: this.plugin.settings.folderPath,
+      prevStartYear,
+      prevYearSpan,
+      nextStartYear,
+      nextYearSpan,
+      prevFolderExists: this.folderExistsInVault(this.plugin.settings.folderPath),
+    });
+    if (synced === null) return false;
+    this.plugin.settings.folderPath = synced;
+    return true;
+  }
+
   getSettingDefinitions(): SettingDefinitionItem[] {
     const s = t();
+    const exampleYear = getToday().year;
+    const exampleFolder = buildDefaultFolderPath(exampleYear, this.plugin.settings.yearSpan);
     return [
       {
-        name: s.settingFolderName,
-        desc: s.settingFolderDesc,
-        control: {
-          type: "folder",
-          key: "folderPath",
-          placeholder: "Journal 26-30",
-          includeRoot: true,
-        },
-      },
-      {
-        name: s.settingPatternName,
-        desc: s.settingPatternDesc,
-        control: {
-          type: "text",
-          key: "filePattern",
-          placeholder: "MM/MM月DD日",
-        },
-      },
-      {
-        name: s.settingInitAllName,
-        desc: s.settingInitAllDesc,
-        render: (setting) => {
-          setting.addButton((button) =>
-            button
-              .setButtonText(s.settingInitAllBtn)
-              .setCta()
-              .onClick(() => {
-                new InitDaysModal(this.app, this.plugin).open();
-              })
-          );
-        },
-      },
-      {
         name: s.settingStartYearName,
-        desc: s.settingStartYearDesc,
+        desc: s.settingStartYearDesc(exampleYear),
         control: {
           type: "number",
           key: "startYear",
-          placeholder: "2026",
+          placeholder: String(exampleYear),
           min: 1970,
           max: 2100,
           step: 1,
@@ -226,8 +230,27 @@ export class FiveYearSettingTab extends PluginSettingTab {
         },
       },
       {
+        name: s.settingFolderName,
+        desc: s.settingFolderDesc(exampleFolder),
+        control: {
+          type: "folder",
+          key: "folderPath",
+          placeholder: exampleFolder,
+          includeRoot: true,
+        },
+      },
+      {
+        name: s.settingPatternName,
+        desc: s.settingPatternDesc,
+        control: {
+          type: "text",
+          key: "filePattern",
+          placeholder: "MM/MM月DD日",
+        },
+      },
+      {
         name: s.settingHeadingLevelName,
-        desc: s.settingHeadingLevelDesc,
+        desc: s.settingHeadingLevelDesc(exampleYear),
         control: {
           type: "dropdown",
           key: "headingLevel",
@@ -236,6 +259,20 @@ export class FiveYearSettingTab extends PluginSettingTab {
             "2": "H2 (##)",
             "3": "H3 (###)",
           },
+        },
+      },
+      {
+        name: s.settingInitAllName,
+        desc: s.settingInitAllDesc,
+        render: (setting) => {
+          setting.addButton((button) =>
+            button
+              .setButtonText(s.settingInitAllBtn)
+              .setCta()
+              .onClick(() => {
+                new InitDaysModal(this.app, this.plugin).open();
+              })
+          );
         },
       },
       {
@@ -449,18 +486,40 @@ export class FiveYearSettingTab extends PluginSettingTab {
               ? Number.parseInt(value, 10)
               : Number.NaN;
         if (!Number.isNaN(parsed) && parsed >= 1970 && parsed <= 2100) {
+          const prevStartYear = settings.startYear;
+          const prevYearSpan = settings.yearSpan;
           settings.startYear = parsed;
+          const folderSynced = this.syncFolderIfAutoDefault(
+            prevStartYear,
+            prevYearSpan,
+            parsed,
+            settings.yearSpan
+          );
           await this.plugin.saveSettings({ rebuildIndex: true });
           this.refreshYearColorsUI?.();
+          if (folderSynced && requireApiVersion("1.13.0")) {
+            this.update();
+          }
         }
         break;
       }
       case "yearSpan":
         if (typeof value === "number" && value >= 2 && value <= 10) {
+          const prevStartYear = settings.startYear;
+          const prevYearSpan = settings.yearSpan;
           settings.yearSpan = value;
           settings.yearColors = resolveYearColors(settings.yearColors, value);
+          const folderSynced = this.syncFolderIfAutoDefault(
+            prevStartYear,
+            prevYearSpan,
+            settings.startYear,
+            value
+          );
           await this.plugin.saveSettings({ rebuildIndex: true });
           this.refreshYearColorsUI?.();
+          if (folderSynced && requireApiVersion("1.13.0")) {
+            this.update();
+          }
         }
         break;
       case "headingLevel": {
@@ -677,13 +736,74 @@ export class FiveYearSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     const s = t();
+    const exampleYear = getToday().year;
+    const exampleFolder = buildDefaultFolderPath(exampleYear, this.plugin.settings.yearSpan);
+    let folderInputEl: HTMLInputElement | null = null;
+
+    new Setting(containerEl)
+      .setName(s.settingStartYearName)
+      .setDesc(s.settingStartYearDesc(exampleYear))
+      .addText((text) =>
+        text
+          .setPlaceholder(String(exampleYear))
+          .setValue(String(this.plugin.settings.startYear))
+          .onChange(async (value) => {
+            const parsed = Number.parseInt(value, 10);
+            if (!Number.isNaN(parsed) && parsed >= 1970 && parsed <= 2100) {
+              const prevStartYear = this.plugin.settings.startYear;
+              const prevYearSpan = this.plugin.settings.yearSpan;
+              this.plugin.settings.startYear = parsed;
+              const folderSynced = this.syncFolderIfAutoDefault(
+                prevStartYear,
+                prevYearSpan,
+                parsed,
+                this.plugin.settings.yearSpan
+              );
+              if (folderSynced && folderInputEl) {
+                folderInputEl.value = this.plugin.settings.folderPath;
+              }
+              await this.plugin.saveSettings({ rebuildIndex: true });
+              this.refreshYearColorsUI?.();
+            }
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(s.settingYearSpanName)
+      .setDesc(s.settingYearSpanDesc)
+      .addSlider((slider) =>
+        slider
+          .setLimits(2, 10, 1)
+          .setValue(this.plugin.settings.yearSpan)
+          .onChange(async (value) => {
+            const prevStartYear = this.plugin.settings.startYear;
+            const prevYearSpan = this.plugin.settings.yearSpan;
+            this.plugin.settings.yearSpan = value;
+            this.plugin.settings.yearColors = resolveYearColors(
+              this.plugin.settings.yearColors,
+              value
+            );
+            const folderSynced = this.syncFolderIfAutoDefault(
+              prevStartYear,
+              prevYearSpan,
+              this.plugin.settings.startYear,
+              value
+            );
+            if (folderSynced && folderInputEl) {
+              folderInputEl.value = this.plugin.settings.folderPath;
+            }
+            await this.plugin.saveSettings({ rebuildIndex: true });
+            this.refreshYearColorsUI?.();
+          })
+      );
 
     new Setting(containerEl)
       .setName(s.settingFolderName)
-      .setDesc(s.settingFolderDesc)
+      .setDesc(s.settingFolderDesc(exampleFolder))
       .addText((text) => {
+        folderInputEl = text.inputEl;
         text
-          .setPlaceholder("Journal 26-30")
+          .setPlaceholder(exampleFolder)
           .setValue(this.plugin.settings.folderPath)
           .onChange(async (value) => {
             this.plugin.settings.folderPath = value.trim();
@@ -706,55 +826,8 @@ export class FiveYearSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(s.settingInitAllName)
-      .setDesc(s.settingInitAllDesc)
-      .addButton((button) =>
-        button
-          .setButtonText(s.settingInitAllBtn)
-          .setCta()
-          .onClick(() => {
-            new InitDaysModal(this.app, this.plugin).open();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName(s.settingStartYearName)
-      .setDesc(s.settingStartYearDesc)
-      .addText((text) =>
-        text
-          .setPlaceholder("2026")
-          .setValue(String(this.plugin.settings.startYear))
-          .onChange(async (value) => {
-            const parsed = Number.parseInt(value, 10);
-            if (!Number.isNaN(parsed) && parsed >= 1970 && parsed <= 2100) {
-              this.plugin.settings.startYear = parsed;
-              await this.plugin.saveSettings({ rebuildIndex: true });
-              this.refreshYearColorsUI?.();
-            }
-          })
-      );
-
-    new Setting(containerEl)
-      .setName(s.settingYearSpanName)
-      .setDesc(s.settingYearSpanDesc)
-      .addSlider((slider) =>
-        slider
-          .setLimits(2, 10, 1)
-          .setValue(this.plugin.settings.yearSpan)
-          .onChange(async (value) => {
-            this.plugin.settings.yearSpan = value;
-            this.plugin.settings.yearColors = resolveYearColors(
-              this.plugin.settings.yearColors,
-              value
-            );
-            await this.plugin.saveSettings({ rebuildIndex: true });
-            this.refreshYearColorsUI?.();
-          })
-      );
-
-    new Setting(containerEl)
       .setName(s.settingHeadingLevelName)
-      .setDesc(s.settingHeadingLevelDesc)
+      .setDesc(s.settingHeadingLevelDesc(exampleYear))
       .addDropdown((dropdown) =>
         dropdown
           .addOption("1", "H1 (#)")
@@ -764,6 +837,18 @@ export class FiveYearSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.settings.headingLevel = Number.parseInt(value, 10) || 2;
             await this.plugin.saveSettings({ rebuildIndex: true });
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(s.settingInitAllName)
+      .setDesc(s.settingInitAllDesc)
+      .addButton((button) =>
+        button
+          .setButtonText(s.settingInitAllBtn)
+          .setCta()
+          .onClick(() => {
+            new InitDaysModal(this.app, this.plugin).open();
           })
       );
 

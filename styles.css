@@ -2740,6 +2740,23 @@
   font-size: 0.8rem;
 }
 
+.fyc-init-modal-year-input {
+  width: 92px;
+  height: 28px;
+  padding: 2px 8px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-radius: var(--input-radius, 6px);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.fyc-init-modal-year-input.is-invalid {
+  border-color: var(--text-error);
+}
+
 .fyc-init-modal-safe {
   font-size: 0.82rem;
   line-height: 1.5;

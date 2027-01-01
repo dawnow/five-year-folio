@@ -8,6 +8,12 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.7.0] - 2027-01-01
+
+#### Changed
+- **Dynamic default start year & folder**: First-time setup now defaults to the current year and matching folder name (e.g. `2027` and `Journal 27-31`), while keeping existing vaults and cross-year setups safely intact.
+- **Start-year-first initialization**: Moved start year and year span to the top of Settings (with automatic folder name syncing before creation), and added an editable start year directly in the 366-day initialization dialog so weekday labels always match.
+
 ### [0.6.1] - 2026-12-30
 
 #### Changed
@@ -158,6 +164,12 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.7.0] - 2027-01-01
+
+#### 优化（Changed）
+- **按当年自动生成默认起始年与文件夹**：首次使用时自动以当年作为起始年份并匹配对应根目录（如 2027 年默认 `Journal 27-31`），同时保障既有日记库与跨年使用不受影响。
+- **先确认起始年份、再一键生成**：设置页将「起始年份」与「记录跨度」调整至最前，未建目录前修改可自动联动文件夹名；「初始化 366 天」弹窗也支持直接微调起始年份并实时预览目录与年份跨度，避免文件内周几出错。
 
 ### [0.6.1] - 2026-12-30
 

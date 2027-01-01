@@ -96,15 +96,15 @@ export interface Strings {
   noticeRightPageTextOnly: string;
 
   settingFolderName: string;
-  settingFolderDesc: string;
+  settingFolderDesc: (exampleFolder: string) => string;
   settingPatternName: string;
   settingPatternDesc: string;
   settingStartYearName: string;
-  settingStartYearDesc: string;
+  settingStartYearDesc: (exampleYear: number) => string;
   settingYearSpanName: string;
   settingYearSpanDesc: string;
   settingHeadingLevelName: string;
-  settingHeadingLevelDesc: string;
+  settingHeadingLevelDesc: (exampleYear: number) => string;
 
   headingLayoutDisplay: string;
   settingLanguageName: string;
@@ -279,15 +279,18 @@ export const zhCN: Strings = {
   noticeRightPageTextOnly: "自由右页仅用于文字书写",
 
   settingFolderName: "五年日记文件夹",
-  settingFolderDesc: "存放五年日记 Markdown 文件的根目录（例如 Journal 26-30）。",
+  settingFolderDesc: (exampleFolder) =>
+    `存放五年日记 Markdown 文件的根目录（例如 ${exampleFolder}）。`,
   settingPatternName: "文件路径命名格式",
   settingPatternDesc: "相对于上方文件夹的路径格式（不含 .md），支持 MM、M、DD、D，例如 MM/MM月DD日 或 MM-DD。",
   settingStartYearName: "起始年份",
-  settingStartYearDesc: "五年日记的起始年份，例如 2026。",
+  settingStartYearDesc: (exampleYear) =>
+    `五年日记的起始年份，例如 ${exampleYear}。建议先确认此项再生成文件，以确保文件内周几准确。`,
   settingYearSpanName: "记录跨度（年）",
   settingYearSpanDesc: "每个文件内包含的连续年份数量，默认为 5 年。",
   settingHeadingLevelName: "年份标题级别",
-  settingHeadingLevelDesc: "文件中年份标题对应的 Markdown 标题级别（默认二级标题 ## 2026）。",
+  settingHeadingLevelDesc: (exampleYear) =>
+    `文件中年份标题对应的 Markdown 标题级别（默认二级标题 ## ${exampleYear}）。`,
 
   headingLayoutDisplay: "布局与显示",
   settingLanguageName: "界面语言",
@@ -365,14 +368,15 @@ export const zhCN: Strings = {
 
   settingInitAllName: "初始化全年 366 天空白日记",
   settingInitAllDesc:
-    "点击任意日期写字时会自动按需创建文件（无需 Templater）；如需像实体手账一样预先建好全年 366 天空白模板，可点此一键补建，绝不覆盖已有内容。",
+    "请先确认上方的起始年份与文件夹设置。点击任意日期写字时会自动按需创建文件（无需 Templater）；如需像实体手账一样预先建好全年 366 天空白模板，可点此一键补建，绝不覆盖已有内容。",
   settingInitAllBtn: "一键生成 366 天",
 
   initModalTitle: "初始化全年 366 天空白日记",
   initModalFolder: "目标文件夹",
   initModalPattern: "文件命名格式",
   initModalYears: "年份跨度",
-  initModalSafeNote: "仅补建尚不存在的空白文件；已有的日记会被安全跳过，绝不覆盖或修改任何内容。",
+  initModalSafeNote:
+    "请先确认起始年份（文件内各年周几将据此生成）。仅补建尚不存在的空白文件；已有的日记会被安全跳过，绝不覆盖或修改任何内容。",
   initModalCancel: "取消",
   initModalConfirm: "开始生成",
   initModalRunning: (done, total) => `正在生成… ${done} / ${total}`,
@@ -483,15 +487,18 @@ export const zhTW: Strings = {
   noticeRightPageTextOnly: "自由右頁僅用於文字書寫",
 
   settingFolderName: "五年日記資料夾",
-  settingFolderDesc: "存放五年日記 Markdown 檔案的根目錄（例如 Journal 26-30）。",
+  settingFolderDesc: (exampleFolder) =>
+    `存放五年日記 Markdown 檔案的根目錄（例如 ${exampleFolder}）。`,
   settingPatternName: "檔案路徑命名格式",
   settingPatternDesc: "相對於上方資料夾的路徑格式（不含 .md），支援 MM、M、DD、D，例如 MM/MM月DD日 或 MM-DD。",
   settingStartYearName: "起始年份",
-  settingStartYearDesc: "五年日記的起始年份，例如 2026。",
+  settingStartYearDesc: (exampleYear) =>
+    `五年日記的起始年份，例如 ${exampleYear}。建議先確認此項再產生檔案，以確保檔案內星期準確。`,
   settingYearSpanName: "記錄跨度（年）",
   settingYearSpanDesc: "每個檔案內包含的連續年份數量，預設為 5 年。",
   settingHeadingLevelName: "年份標題層級",
-  settingHeadingLevelDesc: "檔案中年份標題對應的 Markdown 標題層級（預設二級標題 ## 2026）。",
+  settingHeadingLevelDesc: (exampleYear) =>
+    `檔案中年份標題對應的 Markdown 標題層級（預設二級標題 ## ${exampleYear}）。`,
 
   headingLayoutDisplay: "版面與顯示",
   settingLanguageName: "介面語言",
@@ -569,14 +576,15 @@ export const zhTW: Strings = {
 
   settingInitAllName: "初始化全年 366 天空白日記",
   settingInitAllDesc:
-    "點擊任意日期寫字時會自動按需建立檔案（無需 Templater）；如需像實體手帳一樣預先建好全年 366 天空白範本，可點此一鍵補建，絕不覆蓋既有內容。",
+    "請先確認上方的起始年份與資料夾設定。點擊任意日期寫字時會自動按需建立檔案（無需 Templater）；如需像實體手帳一樣預先建好全年 366 天空白範本，可點此一鍵補建，絕不覆蓋既有內容。",
   settingInitAllBtn: "一鍵生成 366 天",
 
   initModalTitle: "初始化全年 366 天空白日記",
   initModalFolder: "目標資料夾",
   initModalPattern: "檔案命名格式",
   initModalYears: "年份跨度",
-  initModalSafeNote: "僅補建尚不存在的空白檔案；既有的日記會被安全跳過，絕不覆蓋或修改任何內容。",
+  initModalSafeNote:
+    "請先確認起始年份（檔案內各年星期將據此生成）。僅補建尚不存在的空白檔案；既有的日記會被安全跳過，絕不覆蓋或修改任何內容。",
   initModalCancel: "取消",
   initModalConfirm: "開始生成",
   initModalRunning: (done, total) => `正在生成… ${done} / ${total}`,
@@ -688,15 +696,18 @@ export const en: Strings = {
   noticeRightPageTextOnly: "The free right page is for writing only",
 
   settingFolderName: "Five-year diary folder",
-  settingFolderDesc: "Root folder containing your five-year diary Markdown files (e.g. Journal 26-30).",
+  settingFolderDesc: (exampleFolder) =>
+    `Root folder containing your five-year diary Markdown files (e.g. ${exampleFolder}).`,
   settingPatternName: "File path pattern",
   settingPatternDesc: "Path format relative to the root folder (without .md). Supports MM, M, DD, D (e.g. MM/MM月DD日 or MM-DD).",
   settingStartYearName: "Start year",
-  settingStartYearDesc: "First year of your five-year span (e.g. 2026).",
+  settingStartYearDesc: (exampleYear) =>
+    `First year of your five-year span (e.g. ${exampleYear}). Set this before generating notes so weekday labels match.`,
   settingYearSpanName: "Year span",
   settingYearSpanDesc: "Number of consecutive years in each daily file (default: 5).",
   settingHeadingLevelName: "Year heading level",
-  settingHeadingLevelDesc: "Markdown heading level used for year sections (default: H2 ## 2026).",
+  settingHeadingLevelDesc: (exampleYear) =>
+    `Markdown heading level used for year sections (default: H2 ## ${exampleYear}).`,
 
   headingLayoutDisplay: "Layout & display",
   settingLanguageName: "Interface language",
@@ -774,7 +785,7 @@ export const en: Strings = {
 
   settingInitAllName: "Initialize all 366 daily notes",
   settingInitAllDesc:
-    "Daily notes are created automatically on demand when you write (no Templater needed). Use this button if you prefer pre-generating all 366 blank files upfront — existing notes are never overwritten.",
+    "Confirm the start year and folder above first. Clicking any date creates its note on demand (no Templater needed), or generate all 366 blank templates up front without overwriting existing notes.",
   settingInitAllBtn: "Generate 366 days",
 
   initModalTitle: "Initialize all 366 daily notes",
@@ -782,7 +793,7 @@ export const en: Strings = {
   initModalPattern: "File path pattern",
   initModalYears: "Year span",
   initModalSafeNote:
-    "Only missing daily files will be created. Any existing notes are safely skipped and never modified.",
+    "Confirm the start year first so weekday labels match each year. Only missing files will be created; existing notes are safely skipped and never overwritten.",
   initModalCancel: "Cancel",
   initModalConfirm: "Generate notes",
   initModalRunning: (done, total) => `Creating notes… ${done} / ${total}`,
@@ -894,15 +905,18 @@ export const ja: Strings = {
   noticeRightPageTextOnly: "自由右ページは文章の記録専用です",
 
   settingFolderName: "5年日記フォルダ",
-  settingFolderDesc: "5年日記の Markdown ファイルを保存するルートフォルダ（例：Journal 26-30）。",
+  settingFolderDesc: (exampleFolder) =>
+    `5年日記の Markdown ファイルを保存するルートフォルダ（例：${exampleFolder}）。`,
   settingPatternName: "ファイルパス形式",
   settingPatternDesc: "上記フォルダからの相対パス形式（.md なし）。MM・M・DD・D に対応（例：MM/MM月DD日 または MM-DD）。",
   settingStartYearName: "開始年",
-  settingStartYearDesc: "5年日記の開始年（例：2026）。",
+  settingStartYearDesc: (exampleYear) =>
+    `5年日記の開始年（例：${exampleYear}）。ファイル内の曜日が正しくなるよう、一括作成前に設定してください。`,
   settingYearSpanName: "収録年数",
   settingYearSpanDesc: "各ファイルに含める連続年数（デフォルト：5年）。",
   settingHeadingLevelName: "年見出しレベル",
-  settingHeadingLevelDesc: "ファイル内の年セクションに使う Markdown 見出しレベル（デフォルト：## 2026）。",
+  settingHeadingLevelDesc: (exampleYear) =>
+    `ファイル内の年セクションに使う Markdown 見出しレベル（デフォルト：## ${exampleYear}）。`,
 
   headingLayoutDisplay: "レイアウトと表示",
   settingLanguageName: "表示言語",
@@ -980,7 +994,7 @@ export const ja: Strings = {
 
   settingInitAllName: "1年分（366日）の空日記を一括作成",
   settingInitAllDesc:
-    "任意の日付をクリックして書き始めれば自動でファイルが作成されます（Templater 不要）。ほぼ日5年手帳のようにあらかじめ366日分のテンプレートを作りたい場合はこちらを実行してください（既存の日記は上書きされません）。",
+    "先に上の開始年とフォルダ設定をご確認ください。任意の日付をクリックして書き始めれば自動でファイルが作成されます（Templater 不要）。あらかじめ366日分のテンプレートを作りたい場合はこちらを実行してください（既存の日記は上書きされません）。",
   settingInitAllBtn: "366日分を生成",
 
   initModalTitle: "1年分（366日）の空日記を初期化",
@@ -988,7 +1002,7 @@ export const ja: Strings = {
   initModalPattern: "ファイル名形式",
   initModalYears: "収録年範囲",
   initModalSafeNote:
-    "まだ存在しない日付ファイルのみを作成します。既存の日記は安全にスキップされ、変更や上書きは一切行われません。",
+    "ファイル内の曜日を正しく生成するため、先に開始年をご確認ください。存在しない日付ファイルのみを作成し、既存の日記は上書きせず安全にスキップします。",
   initModalCancel: "キャンセル",
   initModalConfirm: "作成を開始",
   initModalRunning: (done, total) => `作成中… ${done} / ${total}`,

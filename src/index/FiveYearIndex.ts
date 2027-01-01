@@ -77,10 +77,16 @@ export class FiveYearIndex {
   private selfSavingTimers = new Map<string, number>();
   private initialized = false;
   private batchDepth = 0;
+  private onFirstNoteCreated?: () => void;
 
-  constructor(app: App, getSettings: () => FiveYearSettings) {
+  constructor(
+    app: App,
+    getSettings: () => FiveYearSettings,
+    onFirstNoteCreated?: () => void
+  ) {
     this.app = app;
     this.getSettings = getSettings;
+    this.onFirstNoteCreated = onFirstNoteCreated;
   }
 
   subscribe(listener: () => void): () => void {
@@ -305,6 +311,7 @@ export class FiveYearIndex {
     this.markSelfSaving(expectedPath, 650);
     try {
       const created = await this.app.vault.create(expectedPath, initialContent);
+      this.onFirstNoteCreated?.();
       const { sections, rightPage } = parseDayNoteFromMarkdown(
         initialContent,
         settings.headingLevel,
@@ -412,6 +419,7 @@ export class FiveYearIndex {
 
       this.initialized = true;
       if (created > 0) {
+        this.onFirstNoteCreated?.();
         this.notify();
       }
       return { created, skipped, total };
