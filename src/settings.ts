@@ -497,8 +497,10 @@ export class FiveYearSettingTab extends PluginSettingTab {
           );
           await this.plugin.saveSettings({ rebuildIndex: true });
           this.refreshYearColorsUI?.();
-          if (folderSynced && requireApiVersion("1.13.0")) {
-            this.update();
+          if (folderSynced) {
+            if (requireApiVersion("1.13.0")) {
+              this.update();
+            }
           }
         }
         break;
@@ -517,8 +519,10 @@ export class FiveYearSettingTab extends PluginSettingTab {
           );
           await this.plugin.saveSettings({ rebuildIndex: true });
           this.refreshYearColorsUI?.();
-          if (folderSynced && requireApiVersion("1.13.0")) {
-            this.update();
+          if (folderSynced) {
+            if (requireApiVersion("1.13.0")) {
+              this.update();
+            }
           }
         }
         break;

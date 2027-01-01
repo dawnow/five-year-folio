@@ -8,6 +8,11 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 
 ## English
 
+### [0.7.1] - 2027-01-01
+
+#### Fixed
+- **Settings compatibility check**: Adjusted version guards in Settings to stay compatible with older Obsidian releases and pass community plugin review.
+
 ### [0.7.0] - 2027-01-01
 
 #### Changed
@@ -164,6 +169,11 @@ All notable changes to **Five-Year Folio** will be documented in this file.
 ---
 
 ## 简体中文
+
+### [0.7.1] - 2027-01-01
+
+#### 修复（Fixed）
+- **设置页版本兼容**：优化设置刷新的版本守卫写法，确保兼容旧版 Obsidian 并通过官方审核检查。
 
 ### [0.7.0] - 2027-01-01
 
